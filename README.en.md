@@ -13,7 +13,7 @@
 
 <p align="center">
   <a href="LICENSE"><img alt="License Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-3fb950?style=flat-square"></a>
-  <a href="https://github.com/strange2000/koe-tts-panel/releases"><img alt="Version 0.1.11" src="https://img.shields.io/badge/version-0.1.11-d29922?style=flat-square"></a>
+  <a href="https://github.com/strange2000/koe-tts-panel/releases"><img alt="Version 0.1.12" src="https://img.shields.io/badge/version-0.1.12-d29922?style=flat-square"></a>
   <img alt="Pure Rust" src="https://img.shields.io/badge/pure-Rust-f97316?style=flat-square">
   <img alt="Languages ZH EN JA" src="https://img.shields.io/badge/languages-ZH%20%C2%B7%20EN%20%C2%B7%20JA-2f81f7?style=flat-square">
   <img alt="API OpenAI + MiMo" src="https://img.shields.io/badge/API-OpenAI%20%2B%20MiMo-8b5cf6?style=flat-square">
@@ -74,8 +74,6 @@ Grab the archive for your OS from [Releases](https://github.com/strange2000/koe-
 | 🍎 **macOS Intel (`x86_64`)** | `koe-tts-panel-macos-x64-intel.zip` | ~6.4 MB | Extract `KoeTTSPanel.app` |
 | 🍎 **macOS Apple Silicon (`arm64`)** | `koe-tts-panel-macos-arm64.zip` | ~6.2 MB | Extract `KoeTTSPanel.app` |
 | 🐧 **Linux x64 (Desktop & Server)** | `koe-tts-panel-linux-x64-headless.tar.gz` | ~6.2 MB | Zero GTK deps; auto-opens browser on X11/Wayland, includes `.desktop` launcher script |
-| 🧩 **Native Pot Plugin (Windows)** | `pot-koe-tts.potext` | ~6 KB | Import into Pot; zero API key, coexists natively with `pot-mimo-tts` |
-| 🧩 **Native Bob Plugin (macOS)** | `bob-koe-tts.bobplugin` | ~6 KB | Double-click to install in Bob; zero API key, coexists natively with `bob-mimo-tts` |
 
 ### 2. First-Launch Clearance (No Paid Certificates)
 
@@ -104,8 +102,8 @@ Default listen address: `http://127.0.0.1:18765` (configurable in **Settings**):
 | Client | Protocol | Configuration |
 |---|---|---|
 | 🤖 **[DSH](https://www.deepseek.com/harness/) ([`dsh-mimo-speak`](https://github.com/F-YXL/dsh-mimo-speak))** | MiMo (SSE PCM streaming + `Esc` abort) | *Settings → MiMo Speak* → set **Endpoint base** to `http://127.0.0.1:18765/v1` (keep your real API key; click *Reset* anytime for cloud MiMo) |
-| 🪟 **[Pot](https://pot-app.com/) (Native `pot-koe-tts.potext`)** | Dedicated offline plugin (coexists with [`pot-mimo-tts`](https://github.com/strange2000/pot-mimo-tts)) | Import `pot-koe-tts.potext` from Releases — **no API key needed**, defaults to `127.0.0.1:18765` |
-| 🍎 **[Bob](https://bobtranslate.com) (Native `bob-koe-tts.bobplugin`)** | Dedicated offline plugin (coexists with [`bob-mimo-tts`](https://github.com/strange2000/bob-mimo-tts)) | Double-click `bob-koe-tts.bobplugin` from Releases — **no API key needed**, defaults to `127.0.0.1:18765` |
+| 🪟 **[Pot](https://pot-app.com/) ([`pot-mimo-tts`](https://github.com/strange2000/pot-mimo-tts) v0.1.2+)** | MiMo (built-in Cloud / Local source switcher) | Switch **Provider** to **Local Compatible Server** (defaults to `127.0.0.1:18765`, keeps your MiMo API key intact) |
+| 🍎 **[Bob](https://bobtranslate.com) ([`bob-mimo-tts`](https://github.com/strange2000/bob-mimo-tts) v0.1.4+)** | MiMo (built-in Cloud / Local source switcher) | Switch **Provider** to **Local Compatible Server** (or add two Bob instances of this plugin for simultaneous cloud + local) |
 | 💬 **Cherry Studio / SillyTavern / Open WebUI / LobeChat / Home Assistant** | OpenAI TTS | Choose OpenAI TTS → Base URL `http://127.0.0.1:18765/v1`, Model `tts-1` or `koe-auto`, API Key `local` |
 
 ---

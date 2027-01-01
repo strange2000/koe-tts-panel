@@ -13,7 +13,7 @@
 
 <p align="center">
   <a href="LICENSE"><img alt="License Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-3fb950?style=flat-square"></a>
-  <a href="https://github.com/strange2000/koe-tts-panel/releases"><img alt="Version 0.1.11" src="https://img.shields.io/badge/version-0.1.11-d29922?style=flat-square"></a>
+  <a href="https://github.com/strange2000/koe-tts-panel/releases"><img alt="Version 0.1.12" src="https://img.shields.io/badge/version-0.1.12-d29922?style=flat-square"></a>
   <img alt="Pure Rust" src="https://img.shields.io/badge/pure-Rust-f97316?style=flat-square">
   <img alt="Languages ZH EN JA" src="https://img.shields.io/badge/languages-ZH%20%C2%B7%20EN%20%C2%B7%20JA-2f81f7?style=flat-square">
   <img alt="API OpenAI + MiMo" src="https://img.shields.io/badge/API-OpenAI%20%2B%20MiMo-8b5cf6?style=flat-square">
@@ -74,8 +74,6 @@
 | 🍎 **macOS Intel (`x86_64`)** | `koe-tts-panel-macos-x64-intel.zip` | ~6.4 MB | 解压得 `KoeTTSPanel.app` |
 | 🍎 **macOS Apple Silicon (`arm64`)** | `koe-tts-panel-macos-arm64.zip` | ~6.2 MB | 解压得 `KoeTTSPanel.app` |
 | 🐧 **Linux x64（桌面 & 服务器通用）** | `koe-tts-panel-linux-x64-headless.tar.gz` | ~6.2 MB | 零 GTK 依赖；X11/Wayland 自动弹浏览器，附带 `.desktop` 图标注册脚本 |
-| 🧩 **Pot 专属插件（Windows）** | `pot-koe-tts.potext` | ~6 KB | 在 Pot 直接导入安装；免 API Key，可与 `pot-mimo-tts` 云端共存 |
-| 🧩 **Bob 专属插件（macOS）** | `bob-koe-tts.bobplugin` | ~6 KB | 双击导入 Bob；免 API Key，可与 `bob-mimo-tts` 云端共存 |
 
 ### 2. 首次启动放行（无需任何付费证书）
 
@@ -104,8 +102,8 @@
 | 客户端 | 协议 | 怎么填 |
 |---|---|---|
 | 🤖 **[DSH](https://www.deepseek.com/harness/) ([`dsh-mimo-speak`](https://github.com/F-YXL/dsh-mimo-speak))** | MiMo（流式 SSE PCM + `Esc` 秒断） | 「设置 → MiMo 朗读」→ **接口地址** 改为 `http://127.0.0.1:18765/v1`（原 Key 不动，点「恢复默认」随时切回官方云端） |
-| 🪟 **[Pot](https://pot-app.com/)（专属 `pot-koe-tts.potext`）** | 原生离线插件（可与 [`pot-mimo-tts`](https://github.com/strange2000/pot-mimo-tts) 共存） | 从 Release 导入 `pot-koe-tts.potext`，**免填 Key**、默认即连 `127.0.0.1:18765`（也可在 `pot-mimo-tts` 直接改 API 地址） |
-| 🍎 **[Bob](https://bobtranslate.com)（专属 `bob-koe-tts.bobplugin`）** | 原生离线插件（可与 [`bob-mimo-tts`](https://github.com/strange2000/bob-mimo-tts) 共存） | 从 Release 双击导入 `bob-koe-tts.bobplugin`，**免填 Key**、默认即连 `127.0.0.1:18765` |
+| 🪟 **[Pot](https://pot-app.com/) ([`pot-mimo-tts`](https://github.com/strange2000/pot-mimo-tts) v0.1.2+)** | MiMo（内置「服务源」下拉一键切云端/本地） | 将 **「服务源」** 切为 **本地离线兼容服务**（默认 `127.0.0.1:18765`，保留原 Key，随时一键切回云端） |
+| 🍎 **[Bob](https://bobtranslate.com) ([`bob-mimo-tts`](https://github.com/strange2000/bob-mimo-tts) v0.1.4+)** | MiMo（内置「服务源」下拉一键切云端/本地） | 将 **「服务源」** 切为 **本地离线兼容服务**（或建两个本插件实例同时跑云端与本地） |
 | 💬 **Cherry Studio / SillyTavern / Open WebUI / LobeChat / Home Assistant** | OpenAI TTS | 选 OpenAI TTS → Base URL 填 `http://127.0.0.1:18765/v1`，Model 填 `tts-1` 或 `koe-auto`，Key 填 `local` |
 
 ---
