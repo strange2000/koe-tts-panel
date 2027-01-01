@@ -13,7 +13,7 @@
 
 <p align="center">
   <a href="LICENSE"><img alt="License Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-3fb950?style=flat-square"></a>
-  <a href="https://github.com/strange2000/koe-tts-panel/releases"><img alt="Version 0.3.0" src="https://img.shields.io/badge/version-0.3.0-d29922?style=flat-square"></a>
+  <a href="https://github.com/strange2000/koe-tts-panel/releases"><img alt="Version 0.2.1" src="https://img.shields.io/badge/version-0.2.1-d29922?style=flat-square"></a>
   <img alt="Pure Rust" src="https://img.shields.io/badge/pure-Rust-f97316?style=flat-square">
   <img alt="Languages ZH EN JA" src="https://img.shields.io/badge/languages-ZH%20%C2%B7%20EN%20%C2%B7%20JA-2f81f7?style=flat-square">
   <img alt="API OpenAI + MiMo" src="https://img.shields.io/badge/API-OpenAI%20%2B%20MiMo-8b5cf6?style=flat-square">
@@ -238,8 +238,8 @@ koe-tts-panel --data-dir "D:\MyTTSData" serve --headless --port 18765
 
 * [x] **v0.1.0**：`mili-tts`（中英双语 + 126 KB 音色自动扫描 + 运行时词典）+ `chibi-tts`（日语懒加载 + 重音词典）、OpenAI & MiMo 双协议、WinUI 3 / macOS HIG / Web 三套界面、托盘/菜单栏、四平台云端发版
 * [x] **v0.2.0**：纯 Rust MP3 编码导出与 OpenAI/MiMo `mp3` 响应支持、内置离线 MCP Server 子命令（`koe-tts-panel mcp`）
-* [x] **v0.3.0**：三端「开机静默自启」开关（Windows 注册表 / macOS LaunchAgents / Linux XDG）、接入同系 **`luroufan-tts`**（臺灣國語，按需下载懒加载）
-* [ ] **v0.4.0**：SRT 字幕批量配音、Opus 导出及 ONNX 可选引擎扩展（KittenTTS / Piper / Kokoro）
+* [x] **v0.2.1**：三端「开机静默自启」开关（Windows 注册表 / macOS LaunchAgents / Linux XDG）、接入同系 **`luroufan-tts`**（臺灣國語，按需下载懒加载）
+* [ ] **v0.2.x / v0.3.0**：SRT 字幕批量配音、Opus 导出及 ONNX 可选引擎扩展（KittenTTS / Piper / Kokoro）
 
 ---
 

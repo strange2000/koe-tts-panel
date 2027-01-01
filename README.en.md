@@ -13,7 +13,7 @@
 
 <p align="center">
   <a href="LICENSE"><img alt="License Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-3fb950?style=flat-square"></a>
-  <a href="https://github.com/strange2000/koe-tts-panel/releases"><img alt="Version 0.3.0" src="https://img.shields.io/badge/version-0.3.0-d29922?style=flat-square"></a>
+  <a href="https://github.com/strange2000/koe-tts-panel/releases"><img alt="Version 0.2.1" src="https://img.shields.io/badge/version-0.2.1-d29922?style=flat-square"></a>
   <img alt="Pure Rust" src="https://img.shields.io/badge/pure-Rust-f97316?style=flat-square">
   <img alt="Languages ZH EN JA" src="https://img.shields.io/badge/languages-ZH%20%C2%B7%20EN%20%C2%B7%20JA-2f81f7?style=flat-square">
   <img alt="API OpenAI + MiMo" src="https://img.shields.io/badge/API-OpenAI%20%2B%20MiMo-8b5cf6?style=flat-square">
@@ -238,8 +238,8 @@ koe-tts-panel --data-dir ./my-tts-data serve --headless --port 18765
 
 * [x] **v0.1.0**: `mili-tts` (ZH/EN + 126 KB voice auto-scan + runtime dicts) + `chibi-tts` (lazy JA + accent dict), OpenAI & MiMo dual APIs, WinUI 3 / macOS HIG / Web UIs, tray/menu bar, four-platform cloud releases
 * [x] **v0.2.0**: Pure-Rust MP3 export & OpenAI/MiMo `mp3` support, built-in offline MCP server (`koe-tts-panel mcp`)
-* [x] **v0.3.0**: Cross-platform silent auto-start at login (Windows Run / macOS LaunchAgents / Linux XDG), sibling **`luroufan-tts`** (Taiwan Mandarin, lazy-loaded)
-* [ ] **v0.4.0**: Batch SRT dubbing, Opus export, and optional ONNX engines (KittenTTS / Piper / Kokoro)
+* [x] **v0.2.1**: Cross-platform silent auto-start at login (Windows Run / macOS LaunchAgents / Linux XDG), sibling **`luroufan-tts`** (Taiwan Mandarin, lazy-loaded)
+* [ ] **v0.2.x / v0.3.0**: Batch SRT dubbing, Opus export, and optional ONNX engines (KittenTTS / Piper / Kokoro)
 
 ---
 

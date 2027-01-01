@@ -61,21 +61,14 @@ jobs:
           key: ${{ matrix.label }}
 
       - name: Lint (clippy)
-        run: cargo clippy --target ${{ matrix.target }} ${{ matrix.features }} --all-targets -- -D warnings
+        run: cargo clippy --locked --target ${{ matrix.target }} ${{ matrix.features }} --all-targets -- -D warnings
 
       - name: Run unit tests
         if: matrix.label != 'macos-x64-intel'
-        run: cargo test --target ${{ matrix.target }} ${{ matrix.features }}
+        run: cargo test --locked --target ${{ matrix.target }} ${{ matrix.features }}
 
       - name: Build release binary
-        run: cargo build --release --target ${{ matrix.target }} ${{ matrix.features }}
-
-      - name: Upload updated Cargo.lock
-        if: matrix.label == 'linux-x64-headless'
-        uses: actions/upload-artifact@v4
-        with:
-          name: cargo-lock-v0.3.0
-          path: Cargo.lock
+        run: cargo build --locked --release --target ${{ matrix.target }} ${{ matrix.features }}
 
       - name: Package Windows portable archive
         if: matrix.label == 'windows-x64'
