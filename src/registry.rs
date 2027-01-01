@@ -112,7 +112,7 @@ pub const ARTIFACTS: &[ModelArtifact] = &[
         remote_path: "words.tsv",
         local_name: "words.tsv",
         expected_bytes: 193_974,
-        sha256: None,
+        sha256: Some("81fe65501b38d1428b8b23b721163d4cd80a2add9789f30fa1b66f799c0e5c3e"),
     },
 ];
 

@@ -3,8 +3,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Instant;
 
-use axum::extract::{Path as AxumPath, State};
+use axum::extract::{Path as AxumPath, Request, State};
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
+use axum::middleware::{self, Next};
 use axum::response::sse::{Event, KeepAlive, Sse};
 use axum::response::{Html, IntoResponse, Response};
 use axum::routing::{delete, get, post, put};
@@ -13,9 +14,8 @@ use base64::Engine as _;
 use serde::{Deserialize, Serialize};
 use tokio::sync::RwLock;
 use tokio_stream::wrappers::ReceiverStream;
-use tower_http::cors::{Any, CorsLayer};
 
-use crate::config::AppConfig;
+use crate::config::{AppConfig, is_loopback_host};
 use crate::engine::{EngineManager, RouteTarget};
 use crate::icons::{ICON_DARK_64_PNG, ICON_LIGHT_64_PNG, MONO_DAY_32_PNG, MONO_NIGHT_32_PNG};
 use crate::paths::AppPaths;
@@ -39,6 +39,7 @@ pub struct AppState {
     pub download: SharedDownloadProgress,
     pub update: SharedUpdateProgress,
     pub bound_addr: String,
+    pub panel_token: String,
     pub on_config_changed: Arc<std::sync::RwLock<Option<Arc<dyn Fn() + Send + Sync>>>>,
     pub on_shutdown_requested: Arc<std::sync::RwLock<Option<Arc<dyn Fn() + Send + Sync>>>>,
 }
@@ -53,6 +54,7 @@ impl AppState {
             download: Arc::new(RwLock::new(DownloadProgress::default())),
             update: Arc::new(RwLock::new(UpdateProgress::default())),
             bound_addr,
+            panel_token: generate_panel_token(),
             on_config_changed: Arc::new(std::sync::RwLock::new(None)),
             on_shutdown_requested: Arc::new(std::sync::RwLock::new(None)),
         }
@@ -88,22 +90,7 @@ impl AppState {
 }
 
 pub fn build_router(state: AppState) -> Router {
-    let cors = CorsLayer::new()
-        .allow_origin(Any)
-        .allow_methods(Any)
-        .allow_headers(Any);
-
-    Router::new()
-        .route("/", get(serve_index))
-        .route("/assets/icon-light.png", get(serve_icon_light))
-        .route("/assets/icon-dark.png", get(serve_icon_dark))
-        .route("/assets/mono-day.png", get(serve_mono_day))
-        .route("/assets/mono-night.png", get(serve_mono_night))
-        .route("/health", get(health))
-        .route("/v1/models", get(list_models))
-        .route("/v1/voices", get(list_voices))
-        .route("/v1/audio/speech", post(openai_speech))
-        .route("/v1/chat/completions", post(mimo_chat_completions))
+    let panel_api = Router::new()
         .route("/api/config", get(get_config).put(update_config))
         .route("/api/models", get(get_models))
         .route("/api/models/download", post(trigger_download))
@@ -116,12 +103,208 @@ pub fn build_router(state: AppState) -> Router {
         .route("/api/update/status", get(get_update_status))
         .route("/api/update/check", post(trigger_update_check))
         .route("/api/update/install", post(trigger_update_install))
-        .layer(cors)
+        .route_layer(middleware::from_fn_with_state(
+            state.clone(),
+            panel_api_guard,
+        ));
+
+    let v1_api = Router::new()
+        .route("/health", get(health))
+        .route("/v1/models", get(list_models))
+        .route("/v1/voices", get(list_voices))
+        .route("/v1/audio/speech", post(openai_speech))
+        .route("/v1/chat/completions", post(mimo_chat_completions))
+        .route_layer(middleware::from_fn_with_state(
+            state.clone(),
+            public_api_guard,
+        ));
+
+    Router::new()
+        .route("/", get(serve_index))
+        .route("/assets/icon-light.png", get(serve_icon_light))
+        .route("/assets/icon-dark.png", get(serve_icon_dark))
+        .route("/assets/mono-day.png", get(serve_mono_day))
+        .route("/assets/mono-night.png", get(serve_mono_night))
+        .merge(panel_api)
+        .merge(v1_api)
         .with_state(state)
 }
 
-async fn serve_index() -> Html<&'static str> {
-    Html(INDEX_HTML)
+fn generate_panel_token() -> String {
+    let mut bytes = [0u8; 32];
+    if getrandom::getrandom(&mut bytes).is_err() {
+        // Extremely unlikely fallback using process/time entropy if OS CSPRNG ever errors.
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        let pid = std::process::id();
+        let fallback = format!("koe-fallback-{now}-{pid}");
+        let digest = sha2::Digest::finalize(sha2::Sha256::new_with_prefix(fallback.as_bytes()));
+        return hex::encode(digest);
+    }
+    hex::encode(bytes)
+}
+
+fn ct_eq(a: &str, b: &str) -> bool {
+    let ab = a.as_bytes();
+    let bb = b.as_bytes();
+    if ab.len() != bb.len() {
+        return false;
+    }
+    let mut diff = 0u8;
+    for (&x, &y) in ab.iter().zip(bb.iter()) {
+        diff |= x ^ y;
+    }
+    diff == 0
+}
+
+pub(crate) fn is_allowed_origin(origin: &str, bound_addr: &str, host_header: Option<&str>) -> bool {
+    let trimmed = origin.trim().trim_end_matches('/');
+    let port = bound_addr.rsplit(':').next().unwrap_or("18765");
+    if trimmed.eq_ignore_ascii_case(&format!("http://127.0.0.1:{port}"))
+        || trimmed.eq_ignore_ascii_case(&format!("http://localhost:{port}"))
+        || trimmed.eq_ignore_ascii_case(&format!("http://[::1]:{port}"))
+        || trimmed.eq_ignore_ascii_case(&format!("http://{bound_addr}"))
+    {
+        return true;
+    }
+    // Allow exact same-origin match when accessed via explicit LAN host.
+    if let Some(host) = host_header {
+        let host_clean = host.trim();
+        if !host_clean.is_empty()
+            && (trimmed.eq_ignore_ascii_case(&format!("http://{host_clean}"))
+                || trimmed.eq_ignore_ascii_case(&format!("https://{host_clean}")))
+        {
+            return true;
+        }
+    }
+    false
+}
+
+pub(crate) fn verify_origin_and_fetch_site(
+    headers: &HeaderMap,
+    bound_addr: &str,
+) -> Result<(), (StatusCode, &'static str)> {
+    if let Some(sfs) = headers.get("sec-fetch-site").and_then(|v| v.to_str().ok()) {
+        if sfs.eq_ignore_ascii_case("cross-site") {
+            return Err((
+                StatusCode::FORBIDDEN,
+                "cross-site browser requests are blocked",
+            ));
+        }
+    }
+    if let Some(origin) = headers.get(header::ORIGIN).and_then(|v| v.to_str().ok()) {
+        let host_hdr = headers.get(header::HOST).and_then(|v| v.to_str().ok());
+        if !is_allowed_origin(origin, bound_addr, host_hdr) {
+            return Err((StatusCode::FORBIDDEN, "cross-origin request blocked"));
+        }
+    }
+    Ok(())
+}
+
+pub(crate) fn verify_panel_headers(
+    headers: &HeaderMap,
+    bound_addr: &str,
+    expected_token: &str,
+) -> Result<(), (StatusCode, &'static str)> {
+    verify_origin_and_fetch_site(headers, bound_addr)?;
+    let provided = headers
+        .get("x-koe-token")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("");
+    if !ct_eq(provided, expected_token) {
+        return Err((
+            StatusCode::UNAUTHORIZED,
+            "missing or invalid X-Koe-Token for panel management API",
+        ));
+    }
+    Ok(())
+}
+
+pub(crate) fn verify_remote_api_token(
+    headers: &HeaderMap,
+    expected_api_token: &str,
+    panel_token: &str,
+) -> Result<(), (StatusCode, &'static str)> {
+    if let Some(pt) = headers.get("x-koe-token").and_then(|v| v.to_str().ok()) {
+        if ct_eq(pt, panel_token) {
+            return Ok(());
+        }
+    }
+    if let Some(ak) = headers.get("api-key").and_then(|v| v.to_str().ok()) {
+        if ct_eq(ak.trim(), expected_api_token) {
+            return Ok(());
+        }
+    }
+    if let Some(auth) = headers
+        .get(header::AUTHORIZATION)
+        .and_then(|v| v.to_str().ok())
+    {
+        if let Some(bearer) = auth
+            .strip_prefix("Bearer ")
+            .or_else(|| auth.strip_prefix("bearer "))
+        {
+            if ct_eq(bearer.trim(), expected_api_token) {
+                return Ok(());
+            }
+        }
+    }
+    Err((
+        StatusCode::UNAUTHORIZED,
+        "remote API access requires valid Authorization: Bearer <token> or api-key header",
+    ))
+}
+
+async fn panel_api_guard(
+    State(state): State<AppState>,
+    req: Request,
+    next: Next,
+) -> Response {
+    if let Err((code, msg)) =
+        verify_panel_headers(req.headers(), &state.bound_addr, &state.panel_token)
+    {
+        return json_error(code, msg);
+    }
+    next.run(req).await
+}
+
+async fn public_api_guard(
+    State(state): State<AppState>,
+    req: Request,
+    next: Next,
+) -> Response {
+    if let Err((code, msg)) = verify_origin_and_fetch_site(req.headers(), &state.bound_addr) {
+        return json_error(code, msg);
+    }
+    let path = req.uri().path();
+    if path.starts_with("/v1/") {
+        let cfg = state.config.read().await;
+        if cfg.allow_remote && !is_loopback_host(&cfg.host) && !cfg.api_token.is_empty() {
+            if let Err((code, msg)) =
+                verify_remote_api_token(req.headers(), &cfg.api_token, &state.panel_token)
+            {
+                return json_error(code, msg);
+            }
+        }
+    }
+    next.run(req).await
+}
+
+async fn serve_index(State(state): State<AppState>) -> impl IntoResponse {
+    let token_script = format!(
+        "<script>window.__KOE_TOKEN__ = \"{}\";</script>",
+        state.panel_token
+    );
+    let html = INDEX_HTML.replace("<!--KOE_PANEL_TOKEN-->", &token_script);
+    (
+        [
+            (header::CACHE_CONTROL, "no-store"),
+            (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
+            (header::X_FRAME_OPTIONS, "DENY"),
+        ],
+        Html(html),
+    )
 }
 
 async fn serve_icon_light() -> impl IntoResponse {
@@ -543,8 +726,12 @@ async fn update_config(
     Json(mut new_cfg): Json<AppConfig>,
 ) -> Response {
     new_cfg.sanitize();
+    if let Err(e) = new_cfg.validate_network_exposure() {
+        return json_error(StatusCode::BAD_REQUEST, &e);
+    }
     let old = state.config.read().await.clone();
-    let restart_required = old.host != new_cfg.host || old.port != new_cfg.port;
+    let restart_required =
+        old.host != new_cfg.host || old.port != new_cfg.port || old.allow_remote != new_cfg.allow_remote;
     if let Err(e) = new_cfg.save(&state.paths.config_file) {
         return json_error(StatusCode::INTERNAL_SERVER_ERROR, &e);
     }
@@ -770,5 +957,101 @@ const fn route_name(target: RouteTarget) -> &'static str {
     match target {
         RouteTarget::Mili => "mili",
         RouteTarget::Chibi => "chibi",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn extract_mimo_text_prefers_last_assistant_and_handles_parts() {
+        let msgs = vec![
+            MimoMessage {
+                role: "user".into(),
+                content: serde_json::json!("开心"),
+            },
+            MimoMessage {
+                role: "assistant".into(),
+                content: serde_json::json!("第一句"),
+            },
+            MimoMessage {
+                role: "assistant".into(),
+                content: serde_json::json!([
+                    {"type": "text", "text": "你好"},
+                    {"type": "text", "text": "世界"}
+                ]),
+            },
+        ];
+        assert_eq!(extract_mimo_text(&msgs), "你好\n世界");
+
+        let only_user = vec![MimoMessage {
+            role: "user".into(),
+            content: serde_json::json!("fallback text"),
+        }];
+        assert_eq!(extract_mimo_text(&only_user), "fallback text");
+        assert_eq!(extract_mimo_text(&[]), "");
+    }
+
+    #[test]
+    fn origin_and_panel_token_guard_blocks_foreign_sites_and_missing_tokens() {
+        let addr = "127.0.0.1:18765";
+        let token = "a".repeat(64);
+
+        // Foreign Origin rejected
+        let mut evil = HeaderMap::new();
+        evil.insert(header::ORIGIN, HeaderValue::from_static("https://evil.example"));
+        evil.insert("x-koe-token", HeaderValue::from_str(&token).unwrap());
+        assert_eq!(
+            verify_panel_headers(&evil, addr, &token).unwrap_err().0,
+            StatusCode::FORBIDDEN
+        );
+
+        // Cross-site Sec-Fetch-Site rejected even without Origin
+        let mut cross_site = HeaderMap::new();
+        cross_site.insert("sec-fetch-site", HeaderValue::from_static("cross-site"));
+        cross_site.insert("x-koe-token", HeaderValue::from_str(&token).unwrap());
+        assert_eq!(
+            verify_panel_headers(&cross_site, addr, &token).unwrap_err().0,
+            StatusCode::FORBIDDEN
+        );
+
+        // Missing or wrong token rejected even for same-origin
+        let mut no_tok = HeaderMap::new();
+        no_tok.insert(header::ORIGIN, HeaderValue::from_static("http://127.0.0.1:18765"));
+        assert_eq!(
+            verify_panel_headers(&no_tok, addr, &token).unwrap_err().0,
+            StatusCode::UNAUTHORIZED
+        );
+
+        // Same-origin + valid token accepted
+        let mut ok = HeaderMap::new();
+        ok.insert(header::ORIGIN, HeaderValue::from_static("http://localhost:18765"));
+        ok.insert("sec-fetch-site", HeaderValue::from_static("same-origin"));
+        ok.insert("x-koe-token", HeaderValue::from_str(&token).unwrap());
+        assert!(verify_panel_headers(&ok, addr, &token).is_ok());
+    }
+
+    #[test]
+    fn remote_bearer_token_validation_works() {
+        let api_tok = "lan-secret-token";
+        let panel_tok = "panel-token-xyz";
+
+        let empty = HeaderMap::new();
+        assert_eq!(
+            verify_remote_api_token(&empty, api_tok, panel_tok).unwrap_err().0,
+            StatusCode::UNAUTHORIZED
+        );
+
+        let mut bearer = HeaderMap::new();
+        bearer.insert(
+            header::AUTHORIZATION,
+            HeaderValue::from_static("Bearer lan-secret-token"),
+        );
+        assert!(verify_remote_api_token(&bearer, api_tok, panel_tok).is_ok());
+
+        let mut apikey = HeaderMap::new();
+        apikey.insert("api-key", HeaderValue::from_static("lan-secret-token"));
+        assert!(verify_remote_api_token(&apikey, api_tok, panel_tok).is_ok());
     }
 }

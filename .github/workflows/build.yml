@@ -9,6 +9,8 @@ on:
 
 permissions:
   contents: write
+  id-token: write
+  attestations: write
 
 jobs:
   build:
@@ -51,14 +53,29 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
+          components: clippy
 
       - name: Cache Cargo artifacts
         uses: Swatinem/rust-cache@v2
         with:
           key: ${{ matrix.label }}
 
+      - name: Lint (clippy)
+        run: cargo clippy --target ${{ matrix.target }} ${{ matrix.features }} --all-targets -- -D warnings
+
+      - name: Run unit tests
+        if: matrix.label != 'macos-x64-intel'
+        run: cargo test --target ${{ matrix.target }} ${{ matrix.features }}
+
       - name: Build release binary
         run: cargo build --release --target ${{ matrix.target }} ${{ matrix.features }}
+
+      - name: Upload Cargo.lock (when not yet committed)
+        if: matrix.label == 'linux-x64-headless' && hashFiles('Cargo.lock') == ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: cargo-lock
+          path: Cargo.lock
 
       - name: Package Windows portable archive
         if: matrix.label == 'windows-x64'
@@ -128,6 +145,11 @@ jobs:
         run: |
           cd artifacts
           sha256sum * > SHA256SUMS.txt
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: 'artifacts/*'
 
       - name: Create Release
         uses: softprops/action-gh-release@v2

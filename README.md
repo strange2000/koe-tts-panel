@@ -13,7 +13,7 @@
 
 <p align="center">
   <a href="LICENSE"><img alt="License Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-3fb950?style=flat-square"></a>
-  <a href="https://github.com/strange2000/koe-tts-panel/releases"><img alt="Version 0.1.12" src="https://img.shields.io/badge/version-0.1.12-d29922?style=flat-square"></a>
+  <a href="https://github.com/strange2000/koe-tts-panel/releases"><img alt="Version 0.1.13" src="https://img.shields.io/badge/version-0.1.13-d29922?style=flat-square"></a>
   <img alt="Pure Rust" src="https://img.shields.io/badge/pure-Rust-f97316?style=flat-square">
   <img alt="Languages ZH EN JA" src="https://img.shields.io/badge/languages-ZH%20%C2%B7%20EN%20%C2%B7%20JA-2f81f7?style=flat-square">
   <img alt="API OpenAI + MiMo" src="https://img.shields.io/badge/API-OpenAI%20%2B%20MiMo-8b5cf6?style=flat-square">
@@ -58,7 +58,9 @@
 * 🔀 **智能语种路由 & 断连秒停**：自动识别日文假名走 `chibi-tts`，中文/英文/中英混排走 `mili-tts`；流式播报时如果客户端按下 `Esc` 打断，服务端立刻取消后续句子合成，不浪费 CPU。
 * 🧩 **126 KB 音色自动发现**：往 `models/mili/` 里放入新的 `.film.gguf` 音色文件，在面板或托盘点一下「重新加载」即可直接上线，无需重编译。
 * 📁 **纯绿色便携，双系统共享友好**：默认以程序所在目录（macOS 下为 `.app` 所在父目录）为数据根目录，绝不往 `C:\Users` 或注册表写垃圾；Windows 与 macOS 双系统可把成品放进共享盘同一目录，共用同一份 ~19 MB 模型、词典和 `config.toml`。
-* 🔄 **零后台联网 · 手动一键原地更新**：坚持纯离线隐私，绝不静默弹窗或后台偷跑更新检查；需要升级时在面板或托盘点一下「检查更新」，支持自动核对 `SHA256SUMS.txt` 并一键原地热更新重启（保留全部模型、词典与配置），同时提供一键直达 GitHub Releases 下载页手动覆盖。
+* 🔄 **零后台联网 · 手动一键原地更新**：坚持纯离线隐私，绝不静默弹窗或后台偷跑更新检查；需要升级时在面板或托盘点一下「检查更新」，强制核对 `SHA256SUMS.txt`（fail closed：缺失或无法校验时安全中止）并校验压缩包路径防穿越后原地热更新重启（保留全部模型、词典与配置），同时提供一键直达 GitHub Releases 下载页手动覆盖。
+* 🛡️ **本地安全边界防护**：移除宽泛 CORS、拒绝跨站网页请求（校验 `Origin` / `Sec-Fetch-Site`），所有 `/api/*` 管理接口强制校验每次启动随机生成的 `X-Koe-Token`；默认仅监听 `127.0.0.1`，若显式改为 `0.0.0.0` 等非本机地址必须手动开启局域网开关并配置至少 8 位访问令牌。
+  - *安全边界说明*：自更新核对的 `SHA256SUMS.txt` 与安装包同源，用于防传输损坏与镜像篡改；Release 产物同时附带 GitHub Build Provenance Attestation（可用 `gh attestation verify` 校验由本仓库 GitHub Actions 构建），未使用付费代码签名证书。
 
 ---
 

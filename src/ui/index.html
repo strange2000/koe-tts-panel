@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Koe TTS Panel</title>
 <link id="app-favicon" rel="icon" type="image/png" href="/assets/icon-light.png" />
+<!--KOE_PANEL_TOKEN-->
 <style>
   /* ================= Base Tokens (Universal Web UI) ================= */
   :root {
@@ -1146,7 +1147,7 @@
           <div class="card-title">
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
               <span>软件更新</span>
-              <span class="badge" id="upd-cur-ver">v0.1.12</span>
+              <span class="badge" id="upd-cur-ver">v0.1.13</span>
               <span class="badge" id="upd-status-badge" style="display:none;"></span>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
@@ -1193,12 +1194,31 @@
           <div class="group-row">
             <div>
               <div class="row-label">监听地址与端口</div>
-              <div class="row-hint">默认仅限本机 127.0.0.1；修改端口后需重启程序生效。</div>
+              <div class="row-hint">默认仅限本机 127.0.0.1；若需填 0.0.0.0 供局域网访问，必须先开启下方「允许局域网访问」并设置访问令牌。</div>
             </div>
             <div style="display:flex;gap:8px;">
               <input type="text" id="cfg-host" style="width:130px;" />
               <input type="number" id="cfg-port" style="width:92px;" />
             </div>
+          </div>
+
+          <div class="group-row">
+            <div>
+              <div class="row-label">允许非本机 / 局域网访问（高危需设令牌）</div>
+              <div class="row-hint">仅在需要局域网其他设备调用 /v1/* 接口时开启，开启后必须配置至少 8 位的 API 访问令牌（重启生效）。</div>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="cfg-allow-remote" />
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="group-row" id="row-api-token">
+            <div>
+              <div class="row-label">局域网 API 访问令牌（Bearer / api-key）</div>
+              <div class="row-hint">监听 0.0.0.0 等非本机地址时强制校验此令牌；仅本机 127.0.0.1 时可留空。</div>
+            </div>
+            <input type="text" id="cfg-api-token" style="width:230px;" placeholder="至少 8 位随机字符（仅局域网需要）" />
           </div>
 
           <div class="group-row">
@@ -1381,6 +1401,22 @@
 
 <script>
 (() => {
+  // Automatically attach per-session X-Koe-Token to all local /api/* management requests.
+  const _origFetch = window.fetch.bind(window);
+  window.fetch = (input, init) => {
+    const url = typeof input === "string" ? input : (input && input.url ? input.url : "");
+    if (url.startsWith("/api/") || url.startsWith("/v1/")) {
+      const nextInit = Object.assign({}, init || {});
+      const headers = new Headers(nextInit.headers || {});
+      if (window.__KOE_TOKEN__) {
+        headers.set("X-Koe-Token", window.__KOE_TOKEN__);
+      }
+      nextInit.headers = headers;
+      return _origFetch(input, nextInit);
+    }
+    return _origFetch(input, init);
+  };
+
   // Detect platform skin (?ui=macos | ?ui=winui) & native backdrop material (?material=mica | vibrancy)
   const params = new URLSearchParams(location.search);
   const uiMode = params.get("ui");
@@ -1743,6 +1779,8 @@
     currentConfig = data.config;
     document.getElementById("cfg-host").value = currentConfig.host;
     document.getElementById("cfg-port").value = currentConfig.port;
+    document.getElementById("cfg-allow-remote").checked = !!currentConfig.allow_remote;
+    document.getElementById("cfg-api-token").value = currentConfig.api_token || "";
     document.getElementById("cfg-open-start").checked = !!currentConfig.open_on_start;
     syncIconPickerSelection(currentConfig.tray_icon_mode, currentConfig.app_icon_theme);
     document.getElementById("cfg-def-zh").value = currentConfig.default_zh_en_voice;
@@ -1813,9 +1851,10 @@
     const optText = e.target.options[e.target.selectedIndex]?.textContent || e.target.value;
     applyInstantConfigPatch({ hf_mirror: e.target.value }, optText);
   });
-  ["cfg-host", "cfg-port", "cfg-def-zh", "cfg-def-ja"].forEach(id => {
+  ["cfg-host", "cfg-port", "cfg-api-token", "cfg-def-zh", "cfg-def-ja"].forEach(id => {
     document.getElementById(id).addEventListener("input", () => setSettingsDirty(true));
   });
+  document.getElementById("cfg-allow-remote").addEventListener("change", () => setSettingsDirty(true));
 
   window.saveSettings = async function() {
     if (!currentConfig) return;
@@ -1827,6 +1866,8 @@
       ...currentConfig,
       host: document.getElementById("cfg-host").value.trim() || "127.0.0.1",
       port: parseInt(document.getElementById("cfg-port").value, 10) || 18765,
+      allow_remote: document.getElementById("cfg-allow-remote").checked,
+      api_token: document.getElementById("cfg-api-token").value.trim(),
       open_on_start: document.getElementById("cfg-open-start").checked,
       tray_icon_mode: currentConfig.tray_icon_mode || "mono",
       app_icon_theme: currentConfig.app_icon_theme || "auto",

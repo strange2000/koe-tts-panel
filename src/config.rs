@@ -9,6 +9,10 @@ use serde::{Deserialize, Serialize};
 pub struct AppConfig {
     pub host: String,
     pub port: u16,
+    /// Explicitly opt-in to non-loopback binding (e.g. `0.0.0.0`). Requires a non-empty `api_token`.
+    pub allow_remote: bool,
+    /// Bearer / `api-key` token required on `/v1/*` when `allow_remote` is enabled on non-loopback hosts.
+    pub api_token: String,
     /// Open GUI panel automatically on startup (first run always opens if models are missing).
     pub open_on_start: bool,
     /// App / Window / Dock / Web icon color edition (`auto` | `light` | `dark`). Never monochrome.
@@ -55,6 +59,8 @@ impl Default for AppConfig {
         Self {
             host: "127.0.0.1".into(),
             port: 18765,
+            allow_remote: false,
+            api_token: String::new(),
             open_on_start: true,
             app_icon_theme: "auto".into(),
             tray_icon_mode: "mono".into(),
@@ -69,6 +75,11 @@ impl Default for AppConfig {
 
 impl AppConfig {
     pub fn sanitize(&mut self) {
+        self.host = self.host.trim().to_string();
+        if self.host.is_empty() {
+            self.host = "127.0.0.1".into();
+        }
+        self.api_token = self.api_token.trim().to_string();
         self.app_icon_theme = match self.app_icon_theme.trim() {
             "light" => "light".into(),
             "dark" => "dark".into(),
@@ -81,6 +92,21 @@ impl AppConfig {
             // Monochrome is strictly system-adaptive only (no manual white/black override).
             _ => "mono".into(),
         };
+    }
+
+    pub fn validate_network_exposure(&self) -> Result<(), String> {
+        if !is_loopback_host(&self.host) {
+            if !self.allow_remote {
+                return Err(
+                    "监听非本机地址（如 0.0.0.0）存在局域网暴露风险，请先明确开启「允许局域网访问」并设置访问令牌（API Token）"
+                        .into(),
+                );
+            }
+            if self.api_token.trim().len() < 8 {
+                return Err("允许非本机/局域网访问时，必须设置至少 8 位的访问令牌（API Token）".into());
+            }
+        }
+        Ok(())
     }
 
     pub fn load_or_create(path: &Path) -> Self {
@@ -111,11 +137,50 @@ impl AppConfig {
     }
 
     pub fn base_http_url(&self) -> String {
-        let display_host = if self.host == "0.0.0.0" {
+        let display_host = if self.host == "0.0.0.0" || self.host == "::" {
             "127.0.0.1"
         } else {
             self.host.as_str()
         };
         format!("http://{}:{}", display_host, self.port)
+    }
+}
+
+pub fn is_loopback_host(host: &str) -> bool {
+    let h = host.trim().trim_matches(['[', ']']);
+    h.eq_ignore_ascii_case("localhost") || h == "127.0.0.1" || h == "::1"
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn loopback_hosts_are_recognized() {
+        assert!(is_loopback_host("127.0.0.1"));
+        assert!(is_loopback_host("localhost"));
+        assert!(is_loopback_host("LOCALHOST"));
+        assert!(is_loopback_host("::1"));
+        assert!(is_loopback_host("[::1]"));
+        assert!(!is_loopback_host("0.0.0.0"));
+        assert!(!is_loopback_host("192.168.1.10"));
+    }
+
+    #[test]
+    fn non_loopback_requires_explicit_opt_in_and_token() {
+        let mut cfg = AppConfig::default();
+        assert!(cfg.validate_network_exposure().is_ok());
+
+        cfg.host = "0.0.0.0".into();
+        assert!(cfg.validate_network_exposure().is_err());
+
+        cfg.allow_remote = true;
+        assert!(cfg.validate_network_exposure().is_err());
+
+        cfg.api_token = "short".into();
+        assert!(cfg.validate_network_exposure().is_err());
+
+        cfg.api_token = "my-secret-lan-token-123".into();
+        assert!(cfg.validate_network_exposure().is_ok());
     }
 }

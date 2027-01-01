@@ -211,11 +211,20 @@ fn main() {
 
 fn run_server(
     paths: AppPaths,
-    cfg: AppConfig,
+    mut cfg: AppConfig,
     headless: bool,
     no_window: bool,
     open_browser: bool,
 ) {
+    if let Err(reason) = cfg.validate_network_exposure() {
+        log_line(&format!(
+            "Security guard: refusing unsafe non-loopback host '{}' ({reason}); falling back to 127.0.0.1",
+            cfg.host
+        ));
+        cfg.host = "127.0.0.1".into();
+        cfg.allow_remote = false;
+    }
+
     let rt = tokio::runtime::Runtime::new().expect("tokio runtime");
     let bind_addr = cfg.bind_addr();
     let wait_after_update = std::env::var_os("KOE_WAIT_AFTER_UPDATE").is_some();

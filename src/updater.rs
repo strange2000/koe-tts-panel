@@ -355,18 +355,49 @@ pub async fn download_and_install_update(
 
     let client = build_http_client()?;
 
-    // 1. Fetch optional SHA256SUMS.txt first so we can verify integrity immediately after download.
-    let expected_sha256 = if let Some(ref sums_url) = check.sha256sums_url {
-        match client.get(sums_url).send().await {
-            Ok(r) if r.status().is_success() => r
-                .text()
-                .await
-                .ok()
-                .and_then(|txt| parse_sha256_for_asset(&txt, &asset_name)),
-            _ => None,
+    // 1. Fail-closed SHA-256 requirement: refuse auto-update if SHA256SUMS.txt is missing,
+    //    unreachable, or lacks an entry for this platform's archive.
+    let sums_url = match check.sha256sums_url.as_deref() {
+        Some(u) if !u.trim().is_empty() => u,
+        _ => {
+            let msg = "该 Release 未提供 SHA256SUMS.txt 校验文件，已安全中止自动更新；请点击「前往下载页」手动核验下载".to_string();
+            mark_update_error(&progress, &msg).await;
+            return Err(msg);
         }
-    } else {
-        None
+    };
+
+    let sums_resp = match client.get(sums_url).send().await {
+        Ok(r) if r.status().is_success() => r,
+        Ok(r) => {
+            let msg = format!(
+                "获取 SHA256SUMS.txt 失败（HTTP {}），已安全中止自动更新；请前往下载页手动更新",
+                r.status()
+            );
+            mark_update_error(&progress, &msg).await;
+            return Err(msg);
+        }
+        Err(e) => {
+            let msg = format!("无法下载 SHA256SUMS.txt（{e:#}），已安全中止自动更新；请前往下载页手动更新");
+            mark_update_error(&progress, &msg).await;
+            return Err(msg);
+        }
+    };
+
+    let sums_text = match sums_resp.text().await {
+        Ok(t) => t,
+        Err(e) => {
+            let msg = format!("读取 SHA256SUMS.txt 内容失败（{e}），已安全中止自动更新");
+            mark_update_error(&progress, &msg).await;
+            return Err(msg);
+        }
+    };
+
+    let expected_sha256 = match resolve_required_sha256(Some(&sums_text), &asset_name) {
+        Ok(hash) => hash,
+        Err(msg) => {
+            mark_update_error(&progress, &msg).await;
+            return Err(msg);
+        }
     };
 
     // 2. Stream archive into system temp directory while hashing SHA-256.
@@ -433,25 +464,23 @@ pub async fn download_and_install_update(
         .map_err(|e| format!("刷新更新包缓存失败: {e}"))?;
     drop(file);
 
-    // 3. Verify SHA-256 digest.
+    // 3. Mandatory SHA-256 verification (fail closed).
     {
         let mut g = progress.write().await;
         g.stage = "verifying".into();
-        g.message = "正在核对 SHA-256 校验值...".into();
+        g.message = "正在强制核对 SHA-256 校验值...".into();
     }
 
     let actual_sha = hex::encode(hasher.finalize());
-    if let Some(ref expected) = expected_sha256 {
-        if !actual_sha.eq_ignore_ascii_case(expected) {
-            let _ = tokio::fs::remove_file(&part_path).await;
-            let msg = format!(
-                "更新包 SHA-256 校验不匹配（期望 {}，实际 {}），已中止更新",
-                &expected[..12],
-                &actual_sha[..12]
-            );
-            mark_update_error(&progress, &msg).await;
-            return Err(msg);
-        }
+    if !actual_sha.eq_ignore_ascii_case(&expected_sha256) {
+        let _ = tokio::fs::remove_file(&part_path).await;
+        let msg = format!(
+            "更新包 SHA-256 校验不匹配（期望 {}，实际 {}），已中止更新",
+            &expected_sha256[..12],
+            &actual_sha[..12]
+        );
+        mark_update_error(&progress, &msg).await;
+        return Err(msg);
     }
 
     if archive_path.exists() {
@@ -529,6 +558,44 @@ fn parse_sha256_for_asset(sums_text: &str, asset_name: &str) -> Option<String> {
         }
     }
     None
+}
+
+pub(crate) fn resolve_required_sha256(
+    sums_text: Option<&str>,
+    asset_name: &str,
+) -> Result<String, String> {
+    let text = sums_text.ok_or_else(|| {
+        "未能获取 SHA256SUMS.txt 校验文件，已安全中止自动更新；请前往下载页手动下载".to_string()
+    })?;
+    parse_sha256_for_asset(text, asset_name).ok_or_else(|| {
+        format!(
+            "SHA256SUMS.txt 中未找到 {asset_name} 的有效校验条目，已安全中止自动更新；请前往下载页手动下载"
+        )
+    })
+}
+
+/// Validates archive entry paths before extraction to prevent `../` path traversal or absolute writes.
+pub(crate) fn validate_archive_entry_paths<S: AsRef<str>>(entries: &[S]) -> Result<(), String> {
+    for raw in entries {
+        let entry = raw.as_ref().trim();
+        if entry.is_empty() {
+            continue;
+        }
+        let normalized = entry.replace('\\', "/");
+        if normalized.starts_with('/') {
+            return Err(format!("更新包包含非法绝对路径条目（{entry}），已中止解压"));
+        }
+        let bytes = normalized.as_bytes();
+        if bytes.len() >= 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':' {
+            return Err(format!("更新包包含非法盘符路径条目（{entry}），已中止解压"));
+        }
+        for seg in normalized.split('/') {
+            if seg == ".." {
+                return Err(format!("更新包包含非法路径穿越条目（{entry}），已中止解压"));
+            }
+        }
+    }
+    Ok(())
 }
 
 fn append_suffix(path: &Path, suffix: &str) -> PathBuf {
@@ -610,6 +677,15 @@ fn extract_and_swap_windows(archive_path: &Path, cur_exe: &Path) -> Result<(), S
         .map_err(|e| format!("无法打开更新压缩包: {e}"))?;
     let mut archive = zip::ZipArchive::new(file)
         .map_err(|e| format!("更新包解压失败（ZIP 格式异常）: {e}"))?;
+
+    let mut entry_names = Vec::with_capacity(archive.len());
+    for i in 0..archive.len() {
+        let entry = archive
+            .by_index(i)
+            .map_err(|e| format!("读取压缩包条目失败: {e}"))?;
+        entry_names.push(entry.name().to_string());
+    }
+    validate_archive_entry_paths(&entry_names)?;
 
     let new_exe = append_suffix(cur_exe, ".new");
     let mut found_exe = false;
@@ -700,6 +776,20 @@ fn extract_and_swap_macos(archive_path: &Path, cur_exe: &Path) -> Result<(), Str
         .or_else(|| cur_exe.parent())
         .ok_or_else(|| "无法解析当前应用目录".to_string())?;
 
+    let list_out = Command::new("/usr/bin/unzip")
+        .arg("-Z1")
+        .arg(archive_path)
+        .output()
+        .map_err(|e| format!("校验更新包目录失败（unzip -Z1）: {e}"))?;
+    if !list_out.status.success() {
+        return Err("更新包校验失败（ZIP 目录读取异常）".into());
+    }
+    let listing: Vec<String> = String::from_utf8_lossy(&list_out.stdout)
+        .lines()
+        .map(|s| s.to_string())
+        .collect();
+    validate_archive_entry_paths(&listing)?;
+
     let staging = target_parent.join(".koe-update-staging");
     if staging.exists() {
         let _ = fs::remove_dir_all(&staging);
@@ -784,6 +874,20 @@ fn extract_and_swap_linux(archive_path: &Path, cur_exe: &Path) -> Result<(), Str
     let exe_dir = cur_exe
         .parent()
         .ok_or_else(|| "无法解析当前程序目录".to_string())?;
+    let list_out = Command::new("tar")
+        .arg("-tzf")
+        .arg(archive_path)
+        .output()
+        .map_err(|e| format!("校验更新包目录失败（tar -tzf）: {e}"))?;
+    if !list_out.status.success() {
+        return Err("更新包校验失败（tar.gz 目录读取异常）".into());
+    }
+    let listing: Vec<String> = String::from_utf8_lossy(&list_out.stdout)
+        .lines()
+        .map(|s| s.to_string())
+        .collect();
+    validate_archive_entry_paths(&listing)?;
+
     let staging = exe_dir.join(".koe-update-staging");
     if staging.exists() {
         let _ = fs::remove_dir_all(&staging);
@@ -849,4 +953,71 @@ fn extract_and_swap_linux(archive_path: &Path, cur_exe: &Path) -> Result<(), Str
 
     let _ = fs::remove_dir_all(&staging);
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn semver_comparison_handles_prefixes_and_prereleases() {
+        assert!(is_newer_version("0.1.12", "0.1.13"));
+        assert!(is_newer_version("v0.1.9", "v0.1.10"));
+        assert!(is_newer_version("0.1.13-rc.1", "0.1.13"));
+        assert!(!is_newer_version("0.1.13", "0.1.13"));
+        assert!(!is_newer_version("0.1.13", "0.1.12"));
+        assert!(!is_newer_version("0.2.0", "0.1.99"));
+    }
+
+    #[test]
+    fn parse_sha256_extracts_matching_asset_only() {
+        let sample = concat!(
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa  koe-tts-panel-linux-x64-headless.tar.gz\n",
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb *koe-tts-panel-windows-x64.zip\n",
+            "not-a-valid-hash  koe-tts-panel-macos-arm64.zip\n"
+        );
+        assert_eq!(
+            parse_sha256_for_asset(sample, "koe-tts-panel-windows-x64.zip").as_deref(),
+            Some("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb")
+        );
+        assert_eq!(
+            parse_sha256_for_asset(sample, "koe-tts-panel-macos-arm64.zip"),
+            None
+        );
+        assert_eq!(
+            parse_sha256_for_asset(sample, "missing.zip"),
+            None
+        );
+    }
+
+    #[test]
+    fn resolve_required_sha256_fails_closed_when_missing() {
+        assert!(resolve_required_sha256(None, "koe-tts-panel-windows-x64.zip").is_err());
+        assert!(resolve_required_sha256(Some(""), "koe-tts-panel-windows-x64.zip").is_err());
+        let other_only =
+            "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc  other.zip\n";
+        assert!(resolve_required_sha256(Some(other_only), "koe-tts-panel-windows-x64.zip").is_err());
+
+        let valid =
+            "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd  koe-tts-panel-windows-x64.zip\n";
+        assert_eq!(
+            resolve_required_sha256(Some(valid), "koe-tts-panel-windows-x64.zip").unwrap(),
+            "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+        );
+    }
+
+    #[test]
+    fn archive_entry_validation_rejects_traversal_and_absolute_paths() {
+        assert!(validate_archive_entry_paths(&[
+            "koe-tts-panel.exe",
+            "KoeTTSPanel.app/Contents/MacOS/koe-tts-panel",
+            "./install-desktop.sh",
+        ])
+        .is_ok());
+
+        assert!(validate_archive_entry_paths(&["../evil.exe"]).is_err());
+        assert!(validate_archive_entry_paths(&["a/../../escape"]).is_err());
+        assert!(validate_archive_entry_paths(&["/etc/passwd"]).is_err());
+        assert!(validate_archive_entry_paths(&["C:\\Windows\\evil.dll"]).is_err());
+    }
 }
