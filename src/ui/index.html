@@ -1146,7 +1146,7 @@
           <div class="card-title">
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
               <span>软件更新</span>
-              <span class="badge" id="upd-cur-ver">v0.1.10</span>
+              <span class="badge" id="upd-cur-ver">v0.1.11</span>
               <span class="badge" id="upd-status-badge" style="display:none;"></span>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
@@ -1331,7 +1331,7 @@
 
         <div class="card">
           <div class="card-title"><span>DSH (<code>dsh-mimo-speak</code>)</span> <span class="badge ok">支持逐句流式播放 + Esc 打断</span></div>
-          <p class="row-hint" style="margin-bottom:10px;">在 DSH 安装 <code>dsh-mimo-speak</code> 后，打开「设置 → 语音合成」，将「接口地址」改为下方地址即可直接切换离线（点击「重置」随时切回官方云端）：</p>
+          <p class="row-hint" style="margin-bottom:10px;">在 DSH 安装 <code>dsh-mimo-speak</code> 后，打开「设置 → MiMo 朗读」，将「接口地址」改为下方地址即可切换离线（原 API Key 保留不动；点「恢复默认」随时切回官方云端）：</p>
           <div class="code-box">
             <span id="url-dsh">http://127.0.0.1:18765/v1</span>
             <button class="btn btn-sm" onclick="copyTextById('url-dsh')">复制</button>
@@ -1343,15 +1343,17 @@
         </div>
 
         <div class="card">
-          <div class="card-title"><span>Pot (<code>pot-mimo-tts</code>) &amp; Bob (<code>bob-mimo-tts</code>)</span></div>
-          <p class="row-hint" style="margin-bottom:10px;">安装对应 MiMo TTS 插件后，将插件的 API Endpoint 指向下方完整路径，API Key 任意填写非空字符（如 <code>local</code>）即可：</p>
+          <div class="card-title"><span>Pot &amp; Bob 专属离线插件</span> <span class="badge ok">免 API Key · 可与 MiMo 云端插件共存</span></div>
+          <p class="row-hint" style="margin-bottom:10px;">推荐直接安装下方专属离线插件（<code>pot-koe-tts.potext</code> / <code>bob-koe-tts.bobplugin</code>），<strong>无需填 Key、不覆盖原有 MiMo 云端插件</strong>；若直接复用 <code>pot-mimo-tts</code>，将 API 地址填为下方完整路径即可：</p>
           <div class="code-box">
             <span id="url-mimo">http://127.0.0.1:18765/v1/chat/completions</span>
             <button class="btn btn-sm" onclick="copyTextById('url-mimo')">复制</button>
           </div>
           <div class="link-row">
-            <button class="ext-link" onclick="openExternal('https://github.com/strange2000/pot-mimo-tts')">🪟 pot-mimo-tts (Windows Pot) ↗</button>
-            <button class="ext-link" onclick="openExternal('https://github.com/strange2000/bob-mimo-tts')">🍎 bob-mimo-tts (macOS Bob) ↗</button>
+            <button class="ext-link" onclick="openExternal('https://github.com/strange2000/koe-tts-panel/releases/latest/download/pot-koe-tts.potext')">⬇️ 下载 pot-koe-tts.potext (Pot 专属) ↗</button>
+            <button class="ext-link" onclick="openExternal('https://github.com/strange2000/koe-tts-panel/releases/latest/download/bob-koe-tts.bobplugin')">⬇️ 下载 bob-koe-tts.bobplugin (Bob 专属) ↗</button>
+            <button class="ext-link" onclick="openExternal('https://github.com/strange2000/pot-mimo-tts')">🪟 pot-mimo-tts ↗</button>
+            <button class="ext-link" onclick="openExternal('https://github.com/strange2000/bob-mimo-tts')">🍎 bob-mimo-tts ↗</button>
             <button class="ext-link" onclick="openExternal('https://pot-app.com/')">🔗 Pot 官网 ↗</button>
             <button class="ext-link" onclick="openExternal('https://bobtranslate.com')">🔗 Bob 官网 ↗</button>
           </div>

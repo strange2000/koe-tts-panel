@@ -1,0 +1,43 @@
+{
+  "id": "plugin.com.strange2000.koe_tts",
+  "plugin_type": "tts",
+  "icon": "koe.png",
+  "display": "Koe TTS (本地离线)",
+  "homepage": "https://github.com/strange2000/koe-tts-panel",
+  "needs": [
+    {
+      "key": "endpoint",
+      "display": "Koe 服务地址（留空默认 http://127.0.0.1:18765）",
+      "type": "input"
+    },
+    {
+      "key": "voice",
+      "display": "音色",
+      "type": "select",
+      "options": {
+        "auto": "自动按语种选择（推荐）",
+        "suqing": "素清（中文 / 英文）",
+        "linxi": "林汐（中文 / 英文）",
+        "luchuan": "陆川（中文 / 英文）",
+        "mio": "Mio（日语）"
+      }
+    },
+    {
+      "key": "customVoice",
+      "display": "自定义音色 ID（可选，留空用上方下拉）",
+      "type": "input"
+    },
+    {
+      "key": "speed",
+      "display": "语速（默认 1.0，范围 0.6–1.6）",
+      "type": "input"
+    }
+  ],
+  "language": {
+    "auto": "auto",
+    "zh_cn": "zh",
+    "zh_tw": "zh",
+    "en": "en",
+    "ja": "ja"
+  }
+}

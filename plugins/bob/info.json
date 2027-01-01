@@ -1,0 +1,47 @@
+{
+  "identifier": "com.strange2000.bob.koe-tts",
+  "version": "0.1.11",
+  "category": "tts",
+  "name": "Koe TTS (本地离线)",
+  "summary": "纯本地离线多语种语音合成（连接本机 Koe TTS Panel，免 API Key，可与 MiMo 云端插件共存，兼容 Bob 0.5.0+）",
+  "author": "strange2000",
+  "homepage": "https://github.com/strange2000/koe-tts-panel",
+  "minBobVersion": "0.5.0",
+  "options": [
+    {
+      "identifier": "endpoint",
+      "type": "text",
+      "title": "Koe 服务地址",
+      "defaultValue": "http://127.0.0.1:18765",
+      "desc": "本地 Koe TTS Panel 监听地址（留空默认 http://127.0.0.1:18765，自动补全 /v1/chat/completions）。"
+    },
+    {
+      "identifier": "voice",
+      "type": "menu",
+      "title": "音色",
+      "defaultValue": "auto",
+      "desc": "选「自动按语种选择」时，中文/英文走 mili-tts，日语自动走 chibi-tts。",
+      "menuValues": [
+        { "title": "自动按语种选择（推荐）", "value": "auto" },
+        { "title": "素清（中文 / 英文）", "value": "suqing" },
+        { "title": "林汐（中文 / 英文）", "value": "linxi" },
+        { "title": "陆川（中文 / 英文）", "value": "luchuan" },
+        { "title": "Mio（日语）", "value": "mio" }
+      ]
+    },
+    {
+      "identifier": "customVoice",
+      "type": "text",
+      "title": "自定义音色 ID（可选）",
+      "defaultValue": "",
+      "desc": "若在 models/mili/ 放入自定义 *.film.gguf 音色，填文件名即可优先使用；留空则用上方下拉。"
+    },
+    {
+      "identifier": "speed",
+      "type": "text",
+      "title": "语速（默认 1.0）",
+      "defaultValue": "1.0",
+      "desc": "范围 0.6 – 1.6，留空默认 1.0。"
+    }
+  ]
+}
