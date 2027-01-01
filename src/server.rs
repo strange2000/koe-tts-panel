@@ -99,6 +99,7 @@ impl AppState {
 pub fn build_router(state: AppState) -> Router {
     let panel_api = Router::new()
         .route("/api/config", get(get_config).put(update_config))
+        .route("/api/autostart", post(set_autostart))
         .route("/api/models", get(get_models))
         .route("/api/models/download", post(trigger_download))
         .route("/api/models/{engine}", delete(remove_engine_models))
@@ -448,6 +449,7 @@ async fn health(State(state): State<AppState>) -> impl IntoResponse {
         "engines": {
             "mili_loaded": state.engines.is_mili_loaded(),
             "chibi_loaded": state.engines.is_chibi_loaded(),
+            "luroufan_loaded": state.engines.is_luroufan_loaded(),
         },
         "models": models,
         "download": download,
@@ -455,7 +457,14 @@ async fn health(State(state): State<AppState>) -> impl IntoResponse {
 }
 
 async fn list_models() -> impl IntoResponse {
-    let ids = ["koe-auto", "mili-tts-zh-en", "chibi-tts-ja", "mimo-v2.5-tts", "tts-1"];
+    let ids = [
+        "koe-auto",
+        "mili-tts-zh-en",
+        "chibi-tts-ja",
+        "luroufan-tts-tw",
+        "mimo-v2.5-tts",
+        "tts-1",
+    ];
     let data: Vec<_> = ids
         .iter()
         .map(|id| {
@@ -848,9 +857,26 @@ async fn get_config(State(state): State<AppState>) -> impl IntoResponse {
     let cfg = state.config.read().await.clone();
     Json(serde_json::json!({
         "config": cfg,
+        "auto_start": crate::autostart::is_enabled(),
         "data_dir": state.paths.root.to_string_lossy(),
         "bound_addr": state.bound_addr
     }))
+}
+
+#[derive(Deserialize)]
+struct AutoStartRequest {
+    enabled: bool,
+}
+
+async fn set_autostart(Json(req): Json<AutoStartRequest>) -> Response {
+    match crate::autostart::set_enabled(req.enabled) {
+        Ok(()) => Json(serde_json::json!({
+            "ok": true,
+            "auto_start": crate::autostart::is_enabled()
+        }))
+        .into_response(),
+        Err(e) => json_error(StatusCode::INTERNAL_SERVER_ERROR, &e),
+    }
 }
 
 async fn update_config(
@@ -1093,6 +1119,7 @@ const fn route_name(target: RouteTarget) -> &'static str {
     match target {
         RouteTarget::Mili => "mili",
         RouteTarget::Chibi => "chibi",
+        RouteTarget::Luroufan => "luroufan",
     }
 }
 

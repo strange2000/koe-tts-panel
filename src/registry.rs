@@ -15,6 +15,7 @@ use crate::paths::AppPaths;
 pub enum EngineKind {
     Mili,
     Chibi,
+    Luroufan,
 }
 
 impl EngineKind {
@@ -22,6 +23,7 @@ impl EngineKind {
         match self {
             Self::Mili => "mili",
             Self::Chibi => "chibi",
+            Self::Luroufan => "luroufan",
         }
     }
 }
@@ -115,12 +117,32 @@ pub const ARTIFACTS: &[ModelArtifact] = &[
         expected_bytes: 193_974,
         sha256: Some("81fe65501b38d1428b8b23b721163d4cd80a2add9789f30fa1b66f799c0e5c3e"),
     },
+    // --- luroufan-tts (Taiwan Mandarin q8_0 acoustic + q8_0 yomi) ---
+    ModelArtifact {
+        engine: EngineKind::Luroufan,
+        id: "luroufan-tts",
+        repo: "Jakevin/luroufan-tts",
+        remote_path: "luroufan-tts-zh/luroufan-girl-v3_1-q8_0.gguf",
+        local_name: "luroufan-girl-v3_1-q8_0.gguf",
+        expected_bytes: 5_054_720,
+        sha256: Some("9f3e795caac9d7b7e91b8996d3872e97f46ab843278051d70b33be3fc49333f0"),
+    },
+    ModelArtifact {
+        engine: EngineKind::Luroufan,
+        id: "luroufan-yomi",
+        repo: "Jakevin/luroufan-tts",
+        remote_path: "luroufan-yomi/luroufan-yomi-v2-q8_0.gguf",
+        local_name: "luroufan-yomi-v2-q8_0.gguf",
+        expected_bytes: 2_390_048,
+        sha256: Some("5e852ecf2d37d203634a962b9c516e8c7e3936aec2e60623dbac63e05470265a"),
+    },
 ];
 
 pub fn artifact_local_path(paths: &AppPaths, a: &ModelArtifact) -> PathBuf {
     match a.engine {
         EngineKind::Mili => paths.mili_dir.join(a.local_name),
         EngineKind::Chibi => paths.chibi_dir.join(a.local_name),
+        EngineKind::Luroufan => paths.luroufan_dir.join(a.local_name),
     }
 }
 
@@ -128,6 +150,10 @@ pub fn artifacts_for_filter(filter: &str) -> Vec<&'static ModelArtifact> {
     match filter.trim().to_ascii_lowercase().as_str() {
         "mili" => ARTIFACTS.iter().filter(|a| a.engine == EngineKind::Mili).collect(),
         "chibi" => ARTIFACTS.iter().filter(|a| a.engine == EngineKind::Chibi).collect(),
+        "luroufan" => ARTIFACTS
+            .iter()
+            .filter(|a| a.engine == EngineKind::Luroufan)
+            .collect(),
         _ => ARTIFACTS.iter().collect(),
     }
 }
@@ -189,6 +215,12 @@ pub fn inspect_engine_statuses(paths: &AppPaths) -> Vec<EngineModelStatus> {
             EngineKind::Chibi,
             "chibi-tts",
             vec!["ja".into()],
+            "Apache-2.0",
+        ),
+        (
+            EngineKind::Luroufan,
+            "luroufan-tts (臺灣國語)",
+            vec!["zh-TW".into()],
             "Apache-2.0",
         ),
     ];

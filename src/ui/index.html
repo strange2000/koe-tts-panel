@@ -1035,6 +1035,7 @@
             <button class="chip" onclick="fillSample('cs')">中英混排</button>
             <button class="chip" onclick="fillSample('en')">English</button>
             <button class="chip" onclick="fillSample('ja')">日本語サンプル</button>
+            <button class="chip" onclick="fillSample('tw')">臺灣國語</button>
           </div>
           <textarea id="studio-text" placeholder="输入或粘贴要朗读的文字（支持中文、英文、中英混排、日语）...">欢迎使用 Koe TTS Panel，这是一个完全离线运行在本地的轻量语音面板，支持中英双语和日语。</textarea>
 
@@ -1074,7 +1075,7 @@
           </div>
           <div style="display:flex;gap:8px;">
             <button class="btn btn-sm" onclick="openDataDir()">打开目录</button>
-            <button class="btn btn-primary btn-sm" id="btn-dl-all" onclick="startDownload('all')">一键下载全部 (~19 MB)</button>
+            <button class="btn btn-primary btn-sm" id="btn-dl-all" onclick="startDownload('all')">一键下载全部 (~26 MB)</button>
           </div>
         </div>
 
@@ -1229,6 +1230,17 @@
             </div>
             <label class="switch">
               <input type="checkbox" id="cfg-open-start" />
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="group-row">
+            <div>
+              <div class="row-label">开机自动启动（静默缩在托盘）</div>
+              <div class="row-hint">登录系统后自动在后台启动本地服务（仅对当前系统生效；关闭后自动清理系统启动项）。</div>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="cfg-auto-start" />
               <span class="slider"></span>
             </label>
           </div>
@@ -1401,6 +1413,7 @@
             <button class="ext-link" onclick="openExternal('https://github.com/strange2000/koe-tts-panel')">🎙️ koe-tts-panel 主页 ↗</button>
             <button class="ext-link" onclick="openExternal('https://github.com/kevinzhow/mili-tts')">🌾 mili-tts (中/英引擎) ↗</button>
             <button class="ext-link" onclick="openExternal('https://github.com/simulacra-inc/chibi-tts')">🌸 chibi-tts (日语引擎) ↗</button>
+            <button class="ext-link" onclick="openExternal('https://github.com/Jakevin/luroufan-tts')">🍚 luroufan-tts (臺灣國語引擎) ↗</button>
           </div>
         </div>
       </section>
@@ -1469,7 +1482,8 @@
     zh: "今天是新的一天，离线语音合成就在你的电脑上安静运行，一行人去中国银行办业务。",
     cs: "这个 local audio pipeline 的 latency 非常低，不仅支持纯 CPU 离线推理，还能瞬间热切换多个 voice。",
     en: "Have you ever noticed how quiet and fast local speech synthesis feels when everything runs right on your own device?",
-    ja: "こんにちは！今日はとてもいい天気ですね。ローカルで動く軽量な音声合成をテストしています。"
+    ja: "こんにちは！今日はとてもいい天気ですね。ローカルで動く軽量な音声合成をテストしています。",
+    tw: "今天天氣超好，晚上要不要一起去西門町吃滷肉飯跟蚵仔煎？"
   };
 
   function toast(msg, isError = false) {
@@ -1564,6 +1578,12 @@
 
   window.fillSample = function(key) {
     document.getElementById("studio-text").value = SAMPLES[key] || "";
+    if (key === "tw") {
+      const sel = document.getElementById("studio-voice");
+      if ([...sel.options].some(o => o.value === "luroufan")) {
+        sel.value = "luroufan";
+      }
+    }
   };
 
   async function refreshHealthAndVoices() {
@@ -1836,6 +1856,7 @@
     document.getElementById("cfg-allow-remote").checked = !!currentConfig.allow_remote;
     document.getElementById("cfg-api-token").value = currentConfig.api_token || "";
     document.getElementById("cfg-open-start").checked = !!currentConfig.open_on_start;
+    document.getElementById("cfg-auto-start").checked = !!data.auto_start;
     syncIconPickerSelection(currentConfig.tray_icon_mode, currentConfig.app_icon_theme);
     document.getElementById("cfg-def-zh").value = currentConfig.default_zh_en_voice;
     document.getElementById("cfg-def-ja").value = currentConfig.default_ja_voice;
@@ -1900,6 +1921,23 @@
   });
   document.getElementById("cfg-open-start").addEventListener("change", (e) => {
     applyInstantConfigPatch({ open_on_start: e.target.checked }, e.target.checked ? "启动时自动打开面板" : "启动时静默缩在托盘");
+  });
+  document.getElementById("cfg-auto-start").addEventListener("change", async (e) => {
+    const enabled = e.target.checked;
+    try {
+      const resp = await fetch("/api/autostart", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ enabled })
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) throw new Error(data?.error?.message || ("HTTP " + resp.status));
+      e.target.checked = !!data.auto_start;
+      toast(data.auto_start ? "已开启开机自动启动（后台静默运行）" : "已关闭开机自动启动并清理启动项");
+    } catch (err) {
+      e.target.checked = !enabled;
+      toast("设置开机自启失败: " + err.message, true);
+    }
   });
   document.getElementById("mirror-select").addEventListener("change", (e) => {
     const optText = e.target.options[e.target.selectedIndex]?.textContent || e.target.value;

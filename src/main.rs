@@ -3,6 +3,7 @@
     windows_subsystem = "windows"
 )]
 
+mod autostart;
 mod config;
 #[cfg(all(feature = "desktop", any(target_os = "windows", target_os = "macos")))]
 mod desktop;

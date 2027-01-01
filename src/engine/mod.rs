@@ -1,6 +1,7 @@
 pub mod aligned;
 pub mod bilingual;
 pub mod chibi;
+pub mod luroufan;
 pub mod mili;
 
 use std::fs;
@@ -11,6 +12,7 @@ use serde::Serialize;
 
 use crate::config::AppConfig;
 use crate::engine::chibi::{ChibiJaEngine, parse_ja_user_words};
+use crate::engine::luroufan::LuroufanTwEngine;
 use crate::engine::mili::MiliEngine;
 use crate::paths::AppPaths;
 
@@ -27,6 +29,7 @@ pub struct VoiceInfo {
 pub enum RouteTarget {
     Mili,
     Chibi,
+    Luroufan,
 }
 
 /// Strips leading `<style>...</style>` tags emitted by `dsh-mimo-speak`.
@@ -61,6 +64,7 @@ pub struct EngineManager {
     paths: AppPaths,
     mili: RwLock<Option<Arc<MiliEngine>>>,
     chibi: RwLock<Option<Arc<ChibiJaEngine>>>,
+    luroufan: RwLock<Option<Arc<LuroufanTwEngine>>>,
 }
 
 impl EngineManager {
@@ -69,8 +73,9 @@ impl EngineManager {
             paths,
             mili: RwLock::new(None),
             chibi: RwLock::new(None),
+            luroufan: RwLock::new(None),
         };
-        // Eagerly try loading `mili` if already downloaded; `chibi` stays lazy until needed.
+        // Eagerly try loading `mili` if already downloaded; `chibi` & `luroufan` stay lazy until needed.
         let _ = mgr.ensure_mili();
         mgr
     }
@@ -93,6 +98,15 @@ impl EngineManager {
         Ok(loaded)
     }
 
+    pub fn ensure_luroufan(&self) -> Result<Arc<LuroufanTwEngine>, String> {
+        if let Some(existing) = self.luroufan.read().unwrap().as_ref() {
+            return Ok(Arc::clone(existing));
+        }
+        let loaded = Arc::new(LuroufanTwEngine::load(&self.paths)?);
+        *self.luroufan.write().unwrap() = Some(Arc::clone(&loaded));
+        Ok(loaded)
+    }
+
     pub fn is_mili_loaded(&self) -> bool {
         self.mili.read().unwrap().is_some()
     }
@@ -101,13 +115,19 @@ impl EngineManager {
         self.chibi.read().unwrap().is_some()
     }
 
+    pub fn is_luroufan_loaded(&self) -> bool {
+        self.luroufan.read().unwrap().is_some()
+    }
+
     pub fn unload_engine(&self, engine: &str) {
         match engine {
             "mili" => *self.mili.write().unwrap() = None,
             "chibi" => *self.chibi.write().unwrap() = None,
+            "luroufan" => *self.luroufan.write().unwrap() = None,
             _ => {
                 *self.mili.write().unwrap() = None;
                 *self.chibi.write().unwrap() = None;
+                *self.luroufan.write().unwrap() = None;
             }
         }
     }
@@ -116,6 +136,7 @@ impl EngineManager {
     pub fn reload_all(&self) -> Result<(), String> {
         *self.mili.write().unwrap() = None;
         *self.chibi.write().unwrap() = None;
+        *self.luroufan.write().unwrap() = None;
         // Re-load mili immediately if present; chibi remains lazy-loaded on next Japanese call.
         if self
             .paths
@@ -153,6 +174,27 @@ impl EngineManager {
                 engine: "chibi".into(),
                 languages: vec!["ja".into()],
                 gender: "male".into(),
+            });
+        }
+        if let Some(l) = self.luroufan.read().unwrap().as_ref() {
+            voices.extend(l.voices());
+        } else if self
+            .paths
+            .luroufan_dir
+            .join("luroufan-girl-v3_1-q8_0.gguf")
+            .exists()
+            && self
+                .paths
+                .luroufan_dir
+                .join("luroufan-yomi-v2-q8_0.gguf")
+                .exists()
+        {
+            voices.push(VoiceInfo {
+                id: "luroufan".into(),
+                name: "滷肉飯少女 · Luroufan (臺灣國語)".into(),
+                engine: "luroufan".into(),
+                languages: vec!["zh-TW".into()],
+                gender: "female".into(),
             });
         }
         voices
@@ -235,6 +277,11 @@ impl EngineManager {
         let chibi_available = self.paths.chibi_dir.join("chibi-tts-int8.gguf").exists()
             && self.paths.chibi_dir.join("chibi-yomi-int4.gguf").exists();
 
+        // Explicit Taiwan Mandarin voice
+        if matches!(mapped.as_str(), "luroufan" | "luroufan-girl" | "tw") {
+            return (RouteTarget::Luroufan, "luroufan".into());
+        }
+
         // Explicit Japanese voices
         if matches!(mapped.as_str(), "mio" | "yamato") {
             return (RouteTarget::Chibi, mapped);
@@ -296,6 +343,13 @@ impl EngineManager {
                 })?;
                 engine.synthesize_stream(&text, &voice, eff_speed, cancel, on_chunk)?;
                 Ok((RouteTarget::Chibi, voice))
+            }
+            RouteTarget::Luroufan => {
+                let engine = self.ensure_luroufan().map_err(|e| {
+                    format!("luroufan-tts Taiwan Mandarin engine not ready ({e}). Download luroufan models in panel.")
+                })?;
+                engine.synthesize_stream(&text, eff_speed, cancel, on_chunk)?;
+                Ok((RouteTarget::Luroufan, voice))
             }
         }
     }
