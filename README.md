@@ -13,7 +13,7 @@
 
 <p align="center">
   <a href="LICENSE"><img alt="License Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-3fb950?style=flat-square"></a>
-  <a href="https://github.com/strange2000/koe-tts-panel/releases"><img alt="Version 0.1.14" src="https://img.shields.io/badge/version-0.1.14-d29922?style=flat-square"></a>
+  <a href="https://github.com/strange2000/koe-tts-panel/releases"><img alt="Version 0.1.15" src="https://img.shields.io/badge/version-0.1.15-d29922?style=flat-square"></a>
   <img alt="Pure Rust" src="https://img.shields.io/badge/pure-Rust-f97316?style=flat-square">
   <img alt="Languages ZH EN JA" src="https://img.shields.io/badge/languages-ZH%20%C2%B7%20EN%20%C2%B7%20JA-2f81f7?style=flat-square">
   <img alt="API OpenAI + MiMo" src="https://img.shields.io/badge/API-OpenAI%20%2B%20MiMo-8b5cf6?style=flat-square">
@@ -182,7 +182,7 @@ koe-tts-panel --data-dir "D:\MyTTSData" serve --headless --port 18765
 
 ### 🩺 症状：Pot 本地朗读报 HTTP 502（开着 Clash / FlClash 时）
 * 🔍 **判据**：Pot 底层 HTTP 客户端不认 Windows「跳过代理」里的 `127.*`，把本机请求交给了代理。
-* 🛠️ **最小修法**：使用 Koe TTS Panel **v0.1.14+** 搭配 [pot-mimo-tts](https://github.com/strange2000/pot-mimo-tts) **v0.1.3+**：插件改走 WebView 原生直连（浏览器内核对本机地址永不走代理），服务端仅对 Pot 等 Tauri 应用的固定来源（`tauri://localhost` / `https://tauri.localhost`）放行 `/v1/*` 与 `/health`，管理接口 `/api/*` 仍强制令牌校验。代理开关、规则、节点随意切换都无需任何设置。
+* 🛠️ **最小修法**：使用 Koe TTS Panel **v0.1.15+** 搭配 [pot-mimo-tts](https://github.com/strange2000/pot-mimo-tts) **v0.1.4+**：插件改走 WebView 原生直连（浏览器内核对本机地址永不走代理），服务端仅对 Pot 等 Tauri 应用的固定来源（`tauri://localhost` / `https://tauri.localhost`）放行 `/v1/*` 与 `/health`，管理接口 `/api/*` 仍强制令牌校验。代理开关、规则、节点随意切换都无需任何设置。
 
 ### 🩺 症状：macOS 提示「无法打开，因为无法验证开发者」
 * 🔍 **判据**：浏览器从 GitHub Release 下载的未签名 `.app` 带有 `com.apple.quarantine` 属性。

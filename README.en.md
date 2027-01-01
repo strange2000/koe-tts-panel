@@ -13,7 +13,7 @@
 
 <p align="center">
   <a href="LICENSE"><img alt="License Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-3fb950?style=flat-square"></a>
-  <a href="https://github.com/strange2000/koe-tts-panel/releases"><img alt="Version 0.1.14" src="https://img.shields.io/badge/version-0.1.14-d29922?style=flat-square"></a>
+  <a href="https://github.com/strange2000/koe-tts-panel/releases"><img alt="Version 0.1.15" src="https://img.shields.io/badge/version-0.1.15-d29922?style=flat-square"></a>
   <img alt="Pure Rust" src="https://img.shields.io/badge/pure-Rust-f97316?style=flat-square">
   <img alt="Languages ZH EN JA" src="https://img.shields.io/badge/languages-ZH%20%C2%B7%20EN%20%C2%B7%20JA-2f81f7?style=flat-square">
   <img alt="API OpenAI + MiMo" src="https://img.shields.io/badge/API-OpenAI%20%2B%20MiMo-8b5cf6?style=flat-square">
@@ -182,7 +182,7 @@ koe-tts-panel --data-dir ./my-tts-data serve --headless --port 18765
 
 ### 🩺 Symptom: Pot local read-aloud fails with HTTP 502 (while Clash / FlClash is on)
 * 🔍 **Check**: Pot's HTTP client ignores wildcard bypass entries like `127.*` on Windows and sends loopback requests to the proxy.
-* 🛠️ **Minimal fix**: use Koe TTS Panel **v0.1.14+** with [pot-mimo-tts](https://github.com/strange2000/pot-mimo-tts) **v0.1.3+**. The plugin switches to the WebView's native fetch (browser engines never proxy loopback), and the server only allows the fixed Tauri app origins (`tauri://localhost` / `https://tauri.localhost`) on `/v1/*` and `/health`; the `/api/*` management API still requires the token. Toggle the proxy, rules or nodes freely — no settings needed.
+* 🛠️ **Minimal fix**: use Koe TTS Panel **v0.1.15+** with [pot-mimo-tts](https://github.com/strange2000/pot-mimo-tts) **v0.1.4+**. The plugin switches to the WebView's native fetch (browser engines never proxy loopback), and the server only allows the fixed Tauri app origins (`tauri://localhost` / `https://tauri.localhost`) on `/v1/*` and `/health`; the `/api/*` management API still requires the token. Toggle the proxy, rules or nodes freely — no settings needed.
 
 ### 🩺 Symptom: macOS warns that the developer cannot be verified
 * 🔍 **Cause**: Unsigned binaries downloaded via a browser receive the `com.apple.quarantine` extended attribute.

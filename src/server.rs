@@ -291,12 +291,38 @@ pub(crate) const TRUSTED_APP_ORIGINS: [&str; 3] = [
 ];
 
 pub(crate) fn trusted_app_origin(headers: &HeaderMap) -> Option<String> {
-    let origin = headers.get(header::ORIGIN)?.to_str().ok()?;
-    let trimmed = origin.trim().trim_end_matches('/');
-    TRUSTED_APP_ORIGINS
-        .iter()
-        .find(|allowed| allowed.eq_ignore_ascii_case(trimmed))
-        .map(|s| (*s).to_string())
+    if let Some(origin) = headers.get(header::ORIGIN).and_then(|v| v.to_str().ok()) {
+        let trimmed = origin.trim().trim_end_matches('/');
+        if let Some(matched) = TRUSTED_APP_ORIGINS
+            .iter()
+            .find(|allowed| allowed.eq_ignore_ascii_case(trimmed))
+        {
+            return Some((*matched).to_string());
+        }
+        // If a non-null foreign Origin is present, never fall back to Referer.
+        if !trimmed.is_empty() && !trimmed.eq_ignore_ascii_case("null") {
+            return None;
+        }
+    }
+    // WebView2 launched with `--disable-web-security` (e.g. Pot Desktop on Windows)
+    // omits `Origin` on fetch() while still sending `Sec-Fetch-Site: cross-site` and
+    // `Referer: https://tauri.localhost/...` (when `referrerPolicy: 'origin'` is set).
+    // `Referer` is a forbidden browser header so websites cannot forge a Tauri origin.
+    if let Some(referer) = headers.get(header::REFERER).and_then(|v| v.to_str().ok()) {
+        let trimmed = referer.trim();
+        let bytes = trimmed.as_bytes();
+        for allowed in TRUSTED_APP_ORIGINS {
+            let ab = allowed.as_bytes();
+            if bytes.eq_ignore_ascii_case(ab)
+                || (bytes.len() > ab.len()
+                    && bytes[..ab.len()].eq_ignore_ascii_case(ab)
+                    && bytes[ab.len()] == b'/')
+            {
+                return Some(allowed.to_string());
+            }
+        }
+    }
+    None
 }
 
 fn apply_app_cors_headers(headers: &mut HeaderMap, origin: &str) {
@@ -1117,6 +1143,35 @@ mod tests {
         let mut pot_mac = HeaderMap::new();
         pot_mac.insert(header::ORIGIN, HeaderValue::from_static("tauri://localhost"));
         assert!(trusted_app_origin(&pot_mac).is_some());
+
+        // Pot on Windows (`--disable-web-security`) omits Origin but sends Referer + Sec-Fetch-Site
+        let mut pot_dws = HeaderMap::new();
+        pot_dws.insert(
+            header::REFERER,
+            HeaderValue::from_static("https://tauri.localhost/"),
+        );
+        pot_dws.insert("sec-fetch-site", HeaderValue::from_static("cross-site"));
+        assert_eq!(
+            trusted_app_origin(&pot_dws).as_deref(),
+            Some("https://tauri.localhost")
+        );
+
+        // Foreign Origin must NOT be bypassed by a Referer header
+        let mut spoof = HeaderMap::new();
+        spoof.insert(header::ORIGIN, HeaderValue::from_static("https://evil.example"));
+        spoof.insert(
+            header::REFERER,
+            HeaderValue::from_static("https://tauri.localhost/"),
+        );
+        assert!(trusted_app_origin(&spoof).is_none());
+
+        // Prefix-spoofed Referer must not match
+        let mut bad_ref = HeaderMap::new();
+        bad_ref.insert(
+            header::REFERER,
+            HeaderValue::from_static("https://tauri.localhost.evil.example/"),
+        );
+        assert!(trusted_app_origin(&bad_ref).is_none());
 
         for evil in [
             "https://evil.example",
