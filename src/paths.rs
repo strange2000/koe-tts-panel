@@ -11,7 +11,6 @@ pub struct AppPaths {
     pub models_dir: PathBuf,
     pub mili_dir: PathBuf,
     pub chibi_dir: PathBuf,
-    pub luroufan_dir: PathBuf,
     pub dicts_dir: PathBuf,
     pub config_file: PathBuf,
     pub log_file: PathBuf,
@@ -26,7 +25,6 @@ impl AppPaths {
         let models_dir = root.join("models");
         let mili_dir = models_dir.join("mili");
         let chibi_dir = models_dir.join("chibi");
-        let luroufan_dir = models_dir.join("luroufan");
         let dicts_dir = root.join("dicts");
         let config_file = root.join("config.toml");
         let log_file = root.join("koe-tts-panel.log");
@@ -36,7 +34,6 @@ impl AppPaths {
             models_dir,
             mili_dir,
             chibi_dir,
-            luroufan_dir,
             dicts_dir,
             config_file,
             log_file,
@@ -47,7 +44,6 @@ impl AppPaths {
         fs::create_dir_all(&self.root)?;
         fs::create_dir_all(&self.mili_dir)?;
         fs::create_dir_all(&self.chibi_dir)?;
-        fs::create_dir_all(&self.luroufan_dir)?;
         fs::create_dir_all(&self.dicts_dir)?;
         Ok(())
     }

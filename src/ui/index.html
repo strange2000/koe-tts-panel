@@ -1035,7 +1035,6 @@
             <button class="chip" onclick="fillSample('cs')">中英混排</button>
             <button class="chip" onclick="fillSample('en')">English</button>
             <button class="chip" onclick="fillSample('ja')">日本語サンプル</button>
-            <button class="chip" onclick="fillSample('tw')">臺灣國語</button>
           </div>
           <textarea id="studio-text" placeholder="输入或粘贴要朗读的文字（支持中文、英文、中英混排、日语）...">欢迎使用 Koe TTS Panel，这是一个完全离线运行在本地的轻量语音面板，支持中英双语和日语。</textarea>
 
@@ -1075,7 +1074,7 @@
           </div>
           <div style="display:flex;gap:8px;">
             <button class="btn btn-sm" onclick="openDataDir()">打开目录</button>
-            <button class="btn btn-primary btn-sm" id="btn-dl-all" onclick="startDownload('all')">一键下载全部 (~26 MB)</button>
+            <button class="btn btn-primary btn-sm" id="btn-dl-all" onclick="startDownload('all')">一键下载全部 (~19 MB)</button>
           </div>
         </div>
 
@@ -1413,7 +1412,6 @@
             <button class="ext-link" onclick="openExternal('https://github.com/strange2000/koe-tts-panel')">🎙️ koe-tts-panel 主页 ↗</button>
             <button class="ext-link" onclick="openExternal('https://github.com/kevinzhow/mili-tts')">🌾 mili-tts (中/英引擎) ↗</button>
             <button class="ext-link" onclick="openExternal('https://github.com/simulacra-inc/chibi-tts')">🌸 chibi-tts (日语引擎) ↗</button>
-            <button class="ext-link" onclick="openExternal('https://github.com/Jakevin/luroufan-tts')">🍚 luroufan-tts (臺灣國語引擎) ↗</button>
           </div>
         </div>
       </section>
@@ -1482,8 +1480,7 @@
     zh: "今天是新的一天，离线语音合成就在你的电脑上安静运行，一行人去中国银行办业务。",
     cs: "这个 local audio pipeline 的 latency 非常低，不仅支持纯 CPU 离线推理，还能瞬间热切换多个 voice。",
     en: "Have you ever noticed how quiet and fast local speech synthesis feels when everything runs right on your own device?",
-    ja: "こんにちは！今日はとてもいい天気ですね。ローカルで動く軽量な音声合成をテストしています。",
-    tw: "今天天氣超好，晚上要不要一起去西門町吃滷肉飯跟蚵仔煎？"
+    ja: "こんにちは！今日はとてもいい天気ですね。ローカルで動く軽量な音声合成をテストしています。"
   };
 
   function toast(msg, isError = false) {
@@ -1578,12 +1575,6 @@
 
   window.fillSample = function(key) {
     document.getElementById("studio-text").value = SAMPLES[key] || "";
-    if (key === "tw") {
-      const sel = document.getElementById("studio-voice");
-      if ([...sel.options].some(o => o.value === "luroufan")) {
-        sel.value = "luroufan";
-      }
-    }
   };
 
   async function refreshHealthAndVoices() {

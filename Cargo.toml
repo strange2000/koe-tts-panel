@@ -1,6 +1,6 @@
 [package]
 name = "koe-tts-panel"
-version = "0.2.2"
+version = "0.2.3"
 edition = "2024"
 license = "Apache-2.0"
 description = "Portable pure-Rust offline multilingual TTS panel & OpenAI/MiMo compatible local server (mili-tts + chibi-tts)"
@@ -17,7 +17,6 @@ chibi-yomi = { git = "https://github.com/kevinzhow/chibi_tts_flutter.git", rev =
 chibi-tts = { git = "https://github.com/kevinzhow/chibi_tts_flutter.git", rev = "f0da3a1bb62d09ccec84401378bc63c64692b373" }
 zh_frontend = { git = "https://github.com/kevinzhow/mili-tts.git", rev = "e993a998ac4ef55d090f2c5bd6f881749eac1f8a", features = ["neural-yomi"] }
 en_frontend = { git = "https://github.com/kevinzhow/mili-tts.git", rev = "e993a998ac4ef55d090f2c5bd6f881749eac1f8a" }
-luroufan-yomi = { git = "https://github.com/Jakevin/luroufan-tts.git", rev = "f27daff99de8fb19a0586aa14fdad6b0dd5349f1" }
 unicode-normalization = "0.1"
 rusty_mp3 = "1.9"
 

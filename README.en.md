@@ -13,7 +13,7 @@
 
 <p align="center">
   <a href="LICENSE"><img alt="License Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-3fb950?style=flat-square"></a>
-  <a href="https://github.com/strange2000/koe-tts-panel/releases"><img alt="Version 0.2.2" src="https://img.shields.io/badge/version-0.2.2-d29922?style=flat-square"></a>
+  <a href="https://github.com/strange2000/koe-tts-panel/releases"><img alt="Version 0.2.3" src="https://img.shields.io/badge/version-0.2.3-d29922?style=flat-square"></a>
   <img alt="Pure Rust" src="https://img.shields.io/badge/pure-Rust-f97316?style=flat-square">
   <img alt="Languages ZH EN JA" src="https://img.shields.io/badge/languages-ZH%20%C2%B7%20EN%20%C2%B7%20JA-2f81f7?style=flat-square">
   <img alt="API OpenAI + MiMo" src="https://img.shields.io/badge/API-OpenAI%20%2B%20MiMo-8b5cf6?style=flat-square">
@@ -35,7 +35,7 @@ Double-click and start speaking — no terminal setup, no GPU, no cloud APIs. Us
 | Item | Details |
 |---|---|
 | Form Factor | Pure-Rust portable binary (Windows `.exe` ~11 MB / macOS `.app` / Linux headless binary) |
-| Bundled Engines | **`mili-tts` v0.3** (ZH/EN, 5.1 MB + 126 KB/voice) + **`chibi-tts`** (JA, lazy) + **`luroufan-tts`** (Taiwan Mandarin `zh-TW`, 7.1 MB, lazy) |
+| Bundled Engines | **`mili-tts` v0.3** (Mandarin + English, 5.1 MB trunk + 126 KB/voice) + **`chibi-tts`** (Japanese, lazy-loaded on demand) |
 | UI Surfaces | **WinUI 3 + native Windows 11 Mica** sidebar & system tray (clean opaque fallback on Win10, no console); **Apple HIG + native Sidebar Vibrancy** frosted glass & menu bar (`LSUIElement`, no Dock icon) on macOS; clean universal **Web UI** in any browser |
 | Footprint | Destroys WebView when closed to tray (~**80 MB idle RAM**, **0% CPU**); **17–30× real-time** on 1 CPU core (24 kHz mono) |
 | Protocols | **OpenAI TTS** (`POST /v1/audio/speech`, `wav`/`mp3`/`pcm`) + **MiMo TTS** (`POST /v1/chat/completions`, WAV/MP3 + `stream: true` SSE PCM) + **MCP Server** (`koe-tts-panel mcp` stdio) |
@@ -238,7 +238,7 @@ koe-tts-panel --data-dir ./my-tts-data serve --headless --port 18765
 
 * [x] **v0.1.0**: `mili-tts` (ZH/EN + 126 KB voice auto-scan + runtime dicts) + `chibi-tts` (lazy JA + accent dict), OpenAI & MiMo dual APIs, WinUI 3 / macOS HIG / Web UIs, tray/menu bar, four-platform cloud releases
 * [x] **v0.2.0**: Pure-Rust MP3 export & OpenAI/MiMo `mp3` support, built-in offline MCP server (`koe-tts-panel mcp`)
-* [x] **v0.2.1**: Cross-platform silent auto-start at login (Windows Run / macOS LaunchAgents / Linux XDG), sibling **`luroufan-tts`** (Taiwan Mandarin, lazy-loaded)
+* [x] **v0.2.1–v0.2.3**: Cross-platform silent auto-start at login (Windows Run / macOS LaunchAgents / Linux XDG), auto-hiding download progress bar, focused on high-quality `mili-tts` + `chibi-tts`
 * [ ] **v0.2.x / v0.3.0**: Batch SRT dubbing, Opus export, and optional ONNX engines (KittenTTS / Piper / Kokoro)
 
 ---

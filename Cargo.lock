@@ -350,16 +350,11 @@ version = "0.1.0"
 source = "git+https://github.com/kevinzhow/chibi_tts_flutter.git?rev=f0da3a1bb62d09ccec84401378bc63c64692b373#f0da3a1bb62d09ccec84401378bc63c64692b373"
 
 [[package]]
-name = "chibi-core"
-version = "0.1.0"
-source = "git+https://github.com/Jakevin/luroufan-tts.git?rev=f27daff99de8fb19a0586aa14fdad6b0dd5349f1#f27daff99de8fb19a0586aa14fdad6b0dd5349f1"
-
-[[package]]
 name = "chibi-tts"
 version = "0.1.0"
 source = "git+https://github.com/kevinzhow/chibi_tts_flutter.git?rev=f0da3a1bb62d09ccec84401378bc63c64692b373#f0da3a1bb62d09ccec84401378bc63c64692b373"
 dependencies = [
- "chibi-core 0.1.0 (git+https://github.com/kevinzhow/chibi_tts_flutter.git?rev=f0da3a1bb62d09ccec84401378bc63c64692b373)",
+ "chibi-core",
  "wasm-bindgen",
 ]
 
@@ -368,7 +363,7 @@ name = "chibi-yomi"
 version = "0.1.0"
 source = "git+https://github.com/kevinzhow/chibi_tts_flutter.git?rev=f0da3a1bb62d09ccec84401378bc63c64692b373#f0da3a1bb62d09ccec84401378bc63c64692b373"
 dependencies = [
- "chibi-core 0.1.0 (git+https://github.com/kevinzhow/chibi_tts_flutter.git?rev=f0da3a1bb62d09ccec84401378bc63c64692b373)",
+ "chibi-core",
  "serde_json",
  "wasm-bindgen",
 ]
@@ -1679,12 +1674,12 @@ dependencies = [
 
 [[package]]
 name = "koe-tts-panel"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "arboard",
  "axum",
  "base64 0.22.1",
- "chibi-core 0.1.0 (git+https://github.com/kevinzhow/chibi_tts_flutter.git?rev=f0da3a1bb62d09ccec84401378bc63c64692b373)",
+ "chibi-core",
  "chibi-tts",
  "chibi-yomi",
  "chrono",
@@ -1693,7 +1688,6 @@ dependencies = [
  "futures-util",
  "getrandom 0.2.17",
  "hex",
- "luroufan-yomi",
  "open",
  "png 0.17.16",
  "reqwest",
@@ -1827,17 +1821,6 @@ name = "lru-slab"
 version = "0.1.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4050469837a6ff301cd14c1f8f24f88549e6d548f24f64e2148eb0f72cebc51f"
-
-[[package]]
-name = "luroufan-yomi"
-version = "0.2.0"
-source = "git+https://github.com/Jakevin/luroufan-tts.git?rev=f27daff99de8fb19a0586aa14fdad6b0dd5349f1#f27daff99de8fb19a0586aa14fdad6b0dd5349f1"
-dependencies = [
- "chibi-core 0.1.0 (git+https://github.com/Jakevin/luroufan-tts.git?rev=f27daff99de8fb19a0586aa14fdad6b0dd5349f1)",
- "miniz_oxide 0.9.1",
- "serde",
- "serde_json",
-]
 
 [[package]]
 name = "mac"
@@ -4673,7 +4656,7 @@ name = "zh_frontend"
 version = "0.1.0"
 source = "git+https://github.com/kevinzhow/mili-tts.git?rev=e993a998ac4ef55d090f2c5bd6f881749eac1f8a#e993a998ac4ef55d090f2c5bd6f881749eac1f8a"
 dependencies = [
- "chibi-core 0.1.0 (git+https://github.com/kevinzhow/chibi_tts_flutter.git?rev=f0da3a1bb62d09ccec84401378bc63c64692b373)",
+ "chibi-core",
  "jieba-rs",
  "miniz_oxide 0.9.1",
  "serde",
