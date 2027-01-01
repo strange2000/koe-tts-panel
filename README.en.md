@@ -236,6 +236,8 @@ koe-tts-panel --data-dir ./my-tts-data serve --headless --port 18765
 
 ## 🗺️ Roadmap
 
+> See [`ROADMAP.md`](ROADMAP.md) for the detailed execution plan and [`AGENTS.md`](AGENTS.md) for architecture & engineering guardrails.
+
 * [x] **v0.1.0**: `mili-tts` (ZH/EN + 126 KB voice auto-scan + runtime dicts) + `chibi-tts` (lazy JA + accent dict), OpenAI & MiMo dual APIs, WinUI 3 / macOS HIG / Web UIs, tray/menu bar, four-platform cloud releases
 * [x] **v0.2.0–v0.2.3**: Pure-Rust MP3 export & OpenAI/MiMo `mp3` responses, built-in offline MCP server (`koe-tts-panel mcp`), cross-platform silent auto-start at login (Windows Run / macOS LaunchAgents / Linux XDG), auto-hiding download progress card
 * [ ] **v0.2.x**: Long-text / SRT subtitle batch dubbing in Studio, Opus audio export

@@ -236,6 +236,8 @@ koe-tts-panel --data-dir "D:\MyTTSData" serve --headless --port 18765
 
 ## 🗺️ 路线图
 
+> 完整开发计划、验收标准与项目工程规范见 [`ROADMAP.md`](ROADMAP.md) 与 [`AGENTS.md`](AGENTS.md)。
+
 * [x] **v0.1.0**：`mili-tts`（中英双语 + 126 KB 音色自动扫描 + 运行时词典）+ `chibi-tts`（日语懒加载 + 重音词典）、OpenAI & MiMo 双协议、WinUI 3 / macOS HIG / Web 三套界面、托盘/菜单栏、四平台云端发版
 * [x] **v0.2.0–v0.2.3**：纯 Rust MP3 编码导出与 OpenAI/MiMo `mp3` 响应、内置离线 MCP Server（`koe-tts-panel mcp`）、三端「开机静默自启」开关（Windows 注册表 / macOS LaunchAgents / Linux XDG）、下载进度条自动收起
 * [ ] **v0.2.x**：配音台长文本分段 / SRT 字幕批量配音、Opus 音频导出
