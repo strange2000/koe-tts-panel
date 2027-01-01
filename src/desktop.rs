@@ -228,6 +228,10 @@ pub fn run_desktop_shell(
                 }
                 if let Some((ref win, _)) = active_panel {
                     win.set_theme(Some(if app_dark { Theme::Dark } else { Theme::Light }));
+                    #[cfg(target_os = "windows")]
+                    {
+                        let _ = window_vibrancy::apply_mica(win, Some(app_dark));
+                    }
                     if let Ok(win_icon) = build_window_icon(&cfg.app_icon_theme, app_dark) {
                         win.set_window_icon(Some(win_icon));
                     }
@@ -353,6 +357,16 @@ fn platform_ui_tag() -> &'static str {
     }
 }
 
+fn append_material_query(url: &str, material: &str) -> String {
+    if let Some((base, hash)) = url.split_once('#') {
+        let sep = if base.contains('?') { '&' } else { '?' };
+        format!("{base}{sep}material={material}#{hash}")
+    } else {
+        let sep = if url.contains('?') { '&' } else { '?' };
+        format!("{url}{sep}material={material}")
+    }
+}
+
 #[cfg(target_os = "windows")]
 fn open_or_fallback(
     target: &tao::event_loop::EventLoopWindowTarget<UserEvent>,
@@ -369,8 +383,19 @@ fn open_or_fallback(
             return None;
         }
     };
+
+    // Apply genuine Windows 11 Mica backdrop; gracefully stays opaque WinUI 3 on Windows 10.
+    let app_dark = system_app_is_dark();
+    let has_mica = window_vibrancy::apply_mica(&win, Some(app_dark)).is_ok();
+    let target_url = if has_mica {
+        append_material_query(panel_url, "mica")
+    } else {
+        panel_url.to_string()
+    };
+
     match wry::WebViewBuilder::new_with_web_context(web_context)
-        .with_url(panel_url)
+        .with_transparent(has_mica)
+        .with_url(&target_url)
         .build(&win)
     {
         Ok(wv) => {
@@ -403,7 +428,26 @@ fn open_or_fallback(
             return None;
         }
     };
-    match wry::WebViewBuilder::new().with_url(panel_url).build(&win) {
+
+    // Apply genuine macOS NSVisualEffectMaterial::Sidebar frosted glass vibrancy.
+    let has_vibrancy = window_vibrancy::apply_vibrancy(
+        &win,
+        window_vibrancy::NSVisualEffectMaterial::Sidebar,
+        Some(window_vibrancy::NSVisualEffectState::FollowsWindowActiveState),
+        None,
+    )
+    .is_ok();
+    let target_url = if has_vibrancy {
+        append_material_query(panel_url, "vibrancy")
+    } else {
+        panel_url.to_string()
+    };
+
+    match wry::WebViewBuilder::new()
+        .with_transparent(has_vibrancy)
+        .with_url(&target_url)
+        .build(&win)
+    {
         Ok(wv) => {
             win.set_focus();
             Some((win, wv))
@@ -427,6 +471,7 @@ fn build_panel_window(
     #[allow(unused_mut)]
     let mut wb = WindowBuilder::new()
         .with_title("Koe TTS Panel")
+        .with_transparent(true)
         .with_theme(Some(if app_dark { Theme::Dark } else { Theme::Light }))
         .with_inner_size(LogicalSize::new(980.0, 680.0))
         .with_min_inner_size(LogicalSize::new(760.0, 520.0));

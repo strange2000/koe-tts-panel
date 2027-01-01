@@ -13,7 +13,7 @@
 
 <p align="center">
   <a href="LICENSE"><img alt="License Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-3fb950?style=flat-square"></a>
-  <a href="https://github.com/strange2000/koe-tts-panel/releases"><img alt="Version 0.1.6" src="https://img.shields.io/badge/version-0.1.6-d29922?style=flat-square"></a>
+  <a href="https://github.com/strange2000/koe-tts-panel/releases"><img alt="Version 0.1.7" src="https://img.shields.io/badge/version-0.1.7-d29922?style=flat-square"></a>
   <img alt="Pure Rust" src="https://img.shields.io/badge/pure-Rust-f97316?style=flat-square">
   <img alt="Languages ZH EN JA" src="https://img.shields.io/badge/languages-ZH%20%C2%B7%20EN%20%C2%B7%20JA-2f81f7?style=flat-square">
   <img alt="API OpenAI + MiMo" src="https://img.shields.io/badge/API-OpenAI%20%2B%20MiMo-8b5cf6?style=flat-square">
@@ -36,7 +36,7 @@ Double-click and start speaking — no terminal setup, no GPU, no cloud APIs. Us
 |---|---|
 | Form Factor | Pure-Rust portable binary (Windows `.exe` ~11 MB / macOS `.app` / Linux headless binary) |
 | Bundled Engines | **`mili-tts` v0.3** (Mandarin + English, 5.1 MB trunk + 126 KB/voice) + **`chibi-tts`** (Japanese, lazy-loaded on demand) |
-| UI Surfaces | **WinUI 3** native window + system tray (no console) on Windows; **Apple HIG** native window + menu bar (`LSUIElement`, no Dock icon) on macOS; clean universal **Web UI** in any browser |
+| UI Surfaces | **WinUI 3 + native Windows 11 Mica** sidebar & system tray (clean opaque fallback on Win10, no console); **Apple HIG + native Sidebar Vibrancy** frosted glass & menu bar (`LSUIElement`, no Dock icon) on macOS; clean universal **Web UI** in any browser |
 | Footprint | Destroys WebView when closed to tray (~**80 MB idle RAM**, **0% CPU**); **17–30× real-time** on 1 CPU core (24 kHz mono) |
 | Protocols | **OpenAI TTS** (`POST /v1/audio/speech`) + **MiMo TTS** (`POST /v1/chat/completions`, both WAV and `stream: true` sentence-level SSE PCM) |
 | License | Apache-2.0 (code & default models commercially usable) |

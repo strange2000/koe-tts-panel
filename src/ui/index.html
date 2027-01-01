@@ -172,6 +172,56 @@
     }
   }
 
+  /* ================= Native OS Sidebar Materials ================= */
+  /* macOS NSVisualEffectMaterial::Sidebar frosted glass (?ui=macos&material=vibrancy) */
+  html[data-platform="macos"][data-material="vibrancy"],
+  html[data-platform="macos"][data-material="vibrancy"] body {
+    background: transparent !important;
+  }
+  html[data-platform="macos"][data-material="vibrancy"] .sidebar {
+    background: transparent !important;
+    border-right: 1px solid rgba(0, 0, 0, 0.09);
+  }
+  html[data-platform="macos"][data-material="vibrancy"] .main-wrap {
+    background: var(--bg);
+  }
+  @media (prefers-color-scheme: dark) {
+    html[data-platform="macos"][data-material="vibrancy"]:not([data-theme="light"]) .sidebar {
+      border-right-color: rgba(255, 255, 255, 0.11);
+    }
+  }
+
+  /* Windows 11 Native DWM Mica (?ui=winui&material=mica) */
+  html[data-platform="winui"][data-material="mica"],
+  html[data-platform="winui"][data-material="mica"] body {
+    background: transparent !important;
+  }
+  html[data-platform="winui"][data-material="mica"] .sidebar {
+    background: transparent !important;
+    border-right: none;
+  }
+  html[data-platform="winui"][data-material="mica"] .main-wrap {
+    background: rgba(249, 249, 249, 0.80);
+    border-left: 1px solid rgba(0, 0, 0, 0.06);
+    border-top: 1px solid rgba(0, 0, 0, 0.06);
+    border-top-left-radius: 8px;
+  }
+  html[data-platform="winui"][data-material="mica"] .card,
+  html[data-platform="winui"][data-material="mica"] .group-card {
+    background: rgba(255, 255, 255, 0.78);
+  }
+  @media (prefers-color-scheme: dark) {
+    html[data-platform="winui"][data-material="mica"]:not([data-theme="light"]) .main-wrap {
+      background: rgba(39, 39, 39, 0.62);
+      border-left-color: rgba(255, 255, 255, 0.075);
+      border-top-color: rgba(255, 255, 255, 0.075);
+    }
+    html[data-platform="winui"][data-material="mica"]:not([data-theme="light"]) .card,
+    html[data-platform="winui"][data-material="mica"]:not([data-theme="light"]) .group-card {
+      background: rgba(45, 45, 45, 0.72);
+    }
+  }
+
   /* ================= Reset & Layout ================= */
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body {
@@ -932,7 +982,7 @@
           <div class="card-title">
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
               <span>软件更新</span>
-              <span class="badge" id="upd-cur-ver">v0.1.6</span>
+              <span class="badge" id="upd-cur-ver">v0.1.7</span>
               <span class="badge" id="upd-status-badge" style="display:none;"></span>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
@@ -1045,7 +1095,7 @@
           <div class="card-title">
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
               <span>软件更新</span>
-              <span class="badge" id="upd-cur-ver">v0.1.6</span>
+              <span class="badge" id="upd-cur-ver">v0.1.7</span>
               <span class="badge" id="upd-status-badge" style="display:none;"></span>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
@@ -1235,13 +1285,17 @@
 
 <script>
 (() => {
-  // Detect platform skin from ?ui=macos | ?ui=winui | default web
+  // Detect platform skin (?ui=macos | ?ui=winui) & native backdrop material (?material=mica | vibrancy)
   const params = new URLSearchParams(location.search);
   const uiMode = params.get("ui");
   if (uiMode === "macos" || uiMode === "winui") {
     document.documentElement.dataset.platform = uiMode;
   } else {
     document.documentElement.dataset.platform = "web";
+  }
+  const matMode = params.get("material");
+  if (matMode === "mica" || matMode === "vibrancy") {
+    document.documentElement.dataset.material = matMode;
   }
 
   let currentConfig = null;
