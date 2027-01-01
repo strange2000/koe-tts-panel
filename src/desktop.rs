@@ -1,20 +1,23 @@
 #![cfg(all(feature = "desktop", any(target_os = "windows", target_os = "macos")))]
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use tao::dpi::LogicalSize;
 use tao::event::{Event, WindowEvent};
 use tao::event_loop::{ControlFlow, EventLoopBuilder};
 use tao::window::{Window, WindowBuilder};
 use tray_icon::menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu};
-use tray_icon::Icon;
+use tray_icon::TrayIconBuilder;
 #[cfg(target_os = "windows")]
 use tray_icon::{MouseButton, MouseButtonState, TrayIconEvent};
-use tray_icon::TrayIconBuilder;
 use wry::WebView;
 #[cfg(target_os = "windows")]
 use wry::WebContext;
 
+use crate::icons::{
+    build_tray_icon, build_window_icon, system_app_is_dark, system_tray_is_dark,
+};
 #[cfg(target_os = "windows")]
 use crate::paths::AppPaths;
 use crate::server::AppState;
@@ -23,6 +26,7 @@ enum UserEvent {
     #[cfg(target_os = "windows")]
     TrayClick,
     MenuAction(String),
+    RefreshIcons,
 }
 
 const ID_OPEN_GUI: &str = "open_gui";
@@ -69,6 +73,31 @@ pub fn run_desktop_shell(
         let _ = proxy_menu.send_event(UserEvent::MenuAction(event.id.0));
     }));
 
+    // Live hook: whenever settings are saved in the web/GUI panel, refresh tray & window icons immediately.
+    let proxy_cfg = event_loop.create_proxy();
+    state.set_config_changed_hook(Arc::new(move || {
+        let _ = proxy_cfg.send_event(UserEvent::RefreshIcons);
+    }));
+
+    // Lightweight OS theme watcher: updates adaptive monochrome & auto color icons within 2s of OS theme switch.
+    let proxy_theme = event_loop.create_proxy();
+    std::thread::spawn(move || {
+        let mut last_tray_dark = system_tray_is_dark();
+        let mut last_app_dark = system_app_is_dark();
+        loop {
+            std::thread::sleep(Duration::from_secs(2));
+            let cur_tray = system_tray_is_dark();
+            let cur_app = system_app_is_dark();
+            if cur_tray != last_tray_dark || cur_app != last_app_dark {
+                last_tray_dark = cur_tray;
+                last_app_dark = cur_app;
+                if proxy_theme.send_event(UserEvent::RefreshIcons).is_err() {
+                    break;
+                }
+            }
+        }
+    });
+
     let status_label = format!("运行中 · {}", state.bound_addr);
     let item_status = MenuItem::with_id("status", status_label, false, None);
     let item_open_gui = MenuItem::with_id(ID_OPEN_GUI, "打开控制面板", true, None);
@@ -109,19 +138,24 @@ pub fn run_desktop_shell(
         &item_quit,
     ]);
 
-    let tray_icon_img = generate_tray_icon();
+    let initial_cfg = state.config.blocking_read().clone();
+    let (initial_tray_icon, initial_is_template) =
+        build_tray_icon(&initial_cfg.tray_icon_mode, system_tray_is_dark())?;
+
     #[allow(unused_mut)]
     let mut builder = TrayIconBuilder::new()
         .with_menu(Box::new(tray_menu))
         .with_tooltip(format!("Koe TTS Panel ({})", state.bound_addr))
-        .with_icon(tray_icon_img);
+        .with_icon(initial_tray_icon);
 
     #[cfg(target_os = "macos")]
     {
-        builder = builder.with_icon_as_template(true);
+        builder = builder.with_icon_as_template(initial_is_template);
     }
+    #[cfg(not(target_os = "macos"))]
+    let _ = initial_is_template;
 
-    let _tray = builder
+    let tray = builder
         .build()
         .map_err(|e| format!("failed to create tray icon: {e}"))?;
 
@@ -134,18 +168,26 @@ pub fn run_desktop_shell(
     let browser_url = format!("{base_url}/");
 
     if open_immediately {
+        let app_theme = initial_cfg.app_icon_theme.clone();
         #[cfg(target_os = "windows")]
         {
-            active_panel = open_or_fallback(&event_loop, &panel_url, &browser_url, &mut web_context);
+            active_panel = open_or_fallback(
+                &event_loop,
+                &panel_url,
+                &browser_url,
+                &app_theme,
+                &mut web_context,
+            );
         }
         #[cfg(target_os = "macos")]
         {
-            active_panel = open_or_fallback(&event_loop, &panel_url, &browser_url);
+            active_panel = open_or_fallback(&event_loop, &panel_url, &browser_url, &app_theme);
         }
     }
 
     let engines = Arc::clone(&state.engines);
     let paths = state.paths.clone();
+    let config_arc = Arc::clone(&state.config);
 
     event_loop.run(move |event, target, control_flow| {
         *control_flow = ControlFlow::Wait;
@@ -158,14 +200,38 @@ pub fn run_desktop_shell(
                 // Drop both WebView and Window so OS WebView memory is returned immediately.
                 active_panel = None;
             }
+            Event::UserEvent(UserEvent::RefreshIcons) => {
+                let cfg = config_arc.blocking_read().clone();
+                let tray_dark = system_tray_is_dark();
+                let app_dark = system_app_is_dark();
+                if let Ok((new_icon, is_template)) = build_tray_icon(&cfg.tray_icon_mode, tray_dark)
+                {
+                    let _ = tray.set_icon(Some(new_icon));
+                    #[cfg(target_os = "macos")]
+                    tray.set_icon_as_template(is_template);
+                    #[cfg(not(target_os = "macos"))]
+                    let _ = is_template;
+                }
+                if let Some((ref win, _)) = active_panel {
+                    if let Ok(win_icon) = build_window_icon(&cfg.app_icon_theme, app_dark) {
+                        win.set_window_icon(Some(win_icon));
+                    }
+                }
+            }
             #[cfg(target_os = "windows")]
             Event::UserEvent(UserEvent::TrayClick) => {
                 if let Some((ref win, _)) = active_panel {
                     win.set_visible(true);
                     win.set_focus();
                 } else {
-                    active_panel =
-                        open_or_fallback(target, &panel_url, &browser_url, &mut web_context);
+                    let app_theme = config_arc.blocking_read().app_icon_theme.clone();
+                    active_panel = open_or_fallback(
+                        target,
+                        &panel_url,
+                        &browser_url,
+                        &app_theme,
+                        &mut web_context,
+                    );
                 }
             }
             Event::UserEvent(UserEvent::MenuAction(id)) => match id.as_str() {
@@ -174,18 +240,21 @@ pub fn run_desktop_shell(
                         win.set_visible(true);
                         win.set_focus();
                     } else {
+                        let app_theme = config_arc.blocking_read().app_icon_theme.clone();
                         #[cfg(target_os = "windows")]
                         {
                             active_panel = open_or_fallback(
                                 target,
                                 &panel_url,
                                 &browser_url,
+                                &app_theme,
                                 &mut web_context,
                             );
                         }
                         #[cfg(target_os = "macos")]
                         {
-                            active_panel = open_or_fallback(target, &panel_url, &browser_url);
+                            active_panel =
+                                open_or_fallback(target, &panel_url, &browser_url, &app_theme);
                         }
                     }
                 }
@@ -242,9 +311,10 @@ fn open_or_fallback(
     target: &tao::event_loop::EventLoopWindowTarget<UserEvent>,
     panel_url: &str,
     browser_url: &str,
+    app_icon_theme: &str,
     web_context: &mut WebContext,
 ) -> Option<(Window, WebView)> {
-    let win = match build_panel_window(target) {
+    let win = match build_panel_window(target, app_icon_theme) {
         Ok(w) => w,
         Err(e) => {
             crate::log_line(&format!("window creation failed ({e}), falling back to browser"));
@@ -276,8 +346,9 @@ fn open_or_fallback(
     target: &tao::event_loop::EventLoopWindowTarget<UserEvent>,
     panel_url: &str,
     browser_url: &str,
+    app_icon_theme: &str,
 ) -> Option<(Window, WebView)> {
-    let win = match build_panel_window(target) {
+    let win = match build_panel_window(target, app_icon_theme) {
         Ok(w) => w,
         Err(e) => {
             crate::log_line(&format!("window creation failed ({e}), falling back to browser"));
@@ -303,12 +374,17 @@ fn open_or_fallback(
 
 fn build_panel_window(
     target: &tao::event_loop::EventLoopWindowTarget<UserEvent>,
+    app_icon_theme: &str,
 ) -> Result<Window, String> {
     #[allow(unused_mut)]
     let mut wb = WindowBuilder::new()
         .with_title("Koe TTS Panel")
         .with_inner_size(LogicalSize::new(980.0, 680.0))
         .with_min_inner_size(LogicalSize::new(760.0, 520.0));
+
+    if let Ok(icon) = build_window_icon(app_icon_theme, system_app_is_dark()) {
+        wb = wb.with_window_icon(Some(icon));
+    }
 
     #[cfg(target_os = "macos")]
     {
@@ -326,80 +402,4 @@ fn copy_to_clipboard(text: &str) {
     if let Ok(mut cb) = arboard::Clipboard::new() {
         let _ = cb.set_text(text.to_string());
     }
-}
-
-/// Generates a crisp 32×32 RGBA waveform-capsule tray icon in pure Rust (zero external assets).
-/// On macOS, uses monochrome black + alpha for `set_icon_as_template(true)` auto light/dark adaptation.
-fn generate_tray_icon() -> Icon {
-    const W: u32 = 32;
-    const H: u32 = 32;
-    let mut rgba = vec![0u8; (W * H * 4) as usize];
-
-    #[cfg(target_os = "macos")]
-    let (bg_r, bg_g, bg_b, fg_mode) = (0u8, 0u8, 0u8, true);
-    #[cfg(not(target_os = "macos"))]
-    let (bg_r, bg_g, bg_b, fg_mode) = (0x00u8, 0x67u8, 0xC0u8, false);
-
-    // 5 vertical sound-wave bars centered in a rounded square
-    let bars: [(f32, f32); 5] = [
-        (7.5, 5.0),
-        (11.75, 9.5),
-        (16.0, 12.0),
-        (20.25, 8.5),
-        (24.5, 4.5),
-    ];
-
-    for y in 0..H {
-        for x in 0..W {
-            let fx = x as f32 + 0.5;
-            let fy = y as f32 + 0.5;
-            let idx = ((y * W + x) * 4) as usize;
-
-            let in_bar = bars.iter().any(|&(bx, half_h)| {
-                let dx = (fx - bx).abs();
-                let dy = (fy - 16.0).abs();
-                if dx <= 1.45 && dy <= (half_h - 1.45).max(0.0) {
-                    true
-                } else {
-                    let cap_y = if fy < 16.0 {
-                        16.0 - (half_h - 1.45).max(0.0)
-                    } else {
-                        16.0 + (half_h - 1.45).max(0.0)
-                    };
-                    (fx - bx).hypot(fy - cap_y) <= 1.45
-                }
-            });
-
-            if fg_mode {
-                // macOS monochrome template icon: draw crisp black sound waves directly
-                if in_bar {
-                    rgba[idx] = 0;
-                    rgba[idx + 1] = 0;
-                    rgba[idx + 2] = 0;
-                    rgba[idx + 3] = 255;
-                }
-            } else {
-                // Windows Fluent badge: rounded blue tile + white waveform bars
-                let rx = (fx - 16.0).abs() - 9.0;
-                let ry = (fy - 16.0).abs() - 9.0;
-                let dist = rx.max(0.0).hypot(ry.max(0.0)) + rx.max(ry).min(0.0) - 5.5;
-                if dist <= 0.5 {
-                    let alpha = ((0.5 - dist).clamp(0.0, 1.0) * 255.0) as u8;
-                    if in_bar {
-                        rgba[idx] = 255;
-                        rgba[idx + 1] = 255;
-                        rgba[idx + 2] = 255;
-                        rgba[idx + 3] = alpha;
-                    } else {
-                        rgba[idx] = bg_r;
-                        rgba[idx + 1] = bg_g;
-                        rgba[idx + 2] = bg_b;
-                        rgba[idx + 3] = alpha;
-                    }
-                }
-            }
-        }
-    }
-
-    Icon::from_rgba(rgba, W, H).expect("valid RGBA tray icon")
 }

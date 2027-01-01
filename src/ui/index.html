@@ -4,6 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Koe TTS Panel</title>
+<link id="app-favicon" rel="icon" type="image/png" href="/assets/icon-light.png" />
 <style>
   /* ================= Base Tokens (Universal Web UI) ================= */
   :root {
@@ -217,14 +218,19 @@
     padding: 4px 10px 14px;
   }
   .brand-badge {
-    width: 28px;
-    height: 28px;
+    width: 30px;
+    height: 30px;
     border-radius: 7px;
-    background: var(--accent);
-    color: var(--accent-text);
     display: grid;
     place-items: center;
     flex-shrink: 0;
+    overflow: hidden;
+  }
+  .brand-badge img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
   }
   .brand-title { font-weight: 600; font-size: 14px; letter-spacing: -0.01em; }
   .brand-sub { font-size: 11px; color: var(--text-3); }
@@ -682,9 +688,7 @@
   <aside class="sidebar">
     <div class="sidebar-brand">
       <div class="brand-badge">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
-          <path d="M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4"/>
-        </svg>
+        <img class="brand-icon-img" src="/assets/icon-light.png" alt="Koe TTS Panel" />
       </div>
       <div>
         <div class="brand-title">Koe TTS Panel</div>
@@ -730,9 +734,7 @@
       <div class="web-header-inner">
         <div style="display:flex;align-items:center;gap:10px;">
           <div class="brand-badge">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
-              <path d="M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4"/>
-            </svg>
+            <img class="brand-icon-img" src="/assets/icon-light.png" alt="Koe TTS Panel" />
           </div>
           <div>
             <div class="brand-title">Koe TTS Panel</div>
@@ -910,6 +912,31 @@
 
           <div class="group-row">
             <div>
+              <div class="row-label">任务栏托盘 / 菜单栏图标</div>
+              <div class="row-hint">单色版仅限 Windows 托盘与 macOS 菜单栏，且严格跟随系统黑白（浅色黑展翅 / 深色白静栖），不可手选黑白。</div>
+            </div>
+            <select id="cfg-tray-icon">
+              <option value="mono">单色自适应（跟随系统黑白）</option>
+              <option value="color_auto">彩色 · 跟随系统深浅色</option>
+              <option value="color_light">彩色 · 始终浅色（钛银展翅）</option>
+              <option value="color_dark">彩色 · 始终深色（石墨静栖）</option>
+            </select>
+          </div>
+
+          <div class="group-row">
+            <div>
+              <div class="row-label">应用 / 窗口 / Dock 彩色图标</div>
+              <div class="row-hint">用于窗口图标、应用图标与网页标签图标（仅彩色版；切换后实时生效）。</div>
+            </div>
+            <select id="cfg-app-icon">
+              <option value="auto">跟随系统深浅色（昼展翅 / 夜静栖）</option>
+              <option value="light">始终浅色 · 钛银展翅</option>
+              <option value="dark">始终深色 · 石墨静栖</option>
+            </select>
+          </div>
+
+          <div class="group-row">
+            <div>
               <div class="row-label">默认中英音色 / 默认日语音色</div>
               <div class="row-hint">客户端传 auto 或 mimo_default 时按语种自动路由的音色。</div>
             </div>
@@ -1028,11 +1055,30 @@
     btn.addEventListener("click", () => switchView(btn.dataset.view));
   });
 
+  function syncBrandIcon(appIconTheme) {
+    const manualTheme = document.documentElement.dataset.theme;
+    const sysDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+    const effDark = appIconTheme === "dark"
+      ? true
+      : appIconTheme === "light"
+        ? false
+        : (manualTheme ? manualTheme === "dark" : sysDark);
+    const src = effDark ? "/assets/icon-dark.png" : "/assets/icon-light.png";
+    const fav = document.getElementById("app-favicon");
+    if (fav) fav.href = src;
+    document.querySelectorAll(".brand-icon-img").forEach(img => { img.src = src; });
+  }
+
+  window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
+    syncBrandIcon(currentConfig ? currentConfig.app_icon_theme : "auto");
+  });
+
   document.getElementById("theme-toggle-btn").addEventListener("click", () => {
     const cur = document.documentElement.dataset.theme;
     const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
     const next = cur ? (cur === "dark" ? "light" : "dark") : (prefersDark ? "light" : "dark");
     document.documentElement.dataset.theme = next;
+    syncBrandIcon(currentConfig ? currentConfig.app_icon_theme : "auto");
   });
 
   const speedSlider = document.getElementById("studio-speed");
@@ -1259,9 +1305,12 @@
     document.getElementById("cfg-host").value = currentConfig.host;
     document.getElementById("cfg-port").value = currentConfig.port;
     document.getElementById("cfg-open-start").checked = !!currentConfig.open_on_start;
+    document.getElementById("cfg-tray-icon").value = currentConfig.tray_icon_mode || "mono";
+    document.getElementById("cfg-app-icon").value = currentConfig.app_icon_theme || "auto";
     document.getElementById("cfg-def-zh").value = currentConfig.default_zh_en_voice;
     document.getElementById("cfg-def-ja").value = currentConfig.default_ja_voice;
     document.getElementById("cfg-data-dir").textContent = data.data_dir;
+    syncBrandIcon(currentConfig.app_icon_theme || "auto");
 
     const list = document.getElementById("aliases-list");
     list.innerHTML = "";
@@ -1288,6 +1337,8 @@
       host: document.getElementById("cfg-host").value.trim() || "127.0.0.1",
       port: parseInt(document.getElementById("cfg-port").value, 10) || 18765,
       open_on_start: document.getElementById("cfg-open-start").checked,
+      tray_icon_mode: document.getElementById("cfg-tray-icon").value || "mono",
+      app_icon_theme: document.getElementById("cfg-app-icon").value || "auto",
       default_zh_en_voice: document.getElementById("cfg-def-zh").value.trim() || "suqing",
       default_ja_voice: document.getElementById("cfg-def-ja").value.trim() || "mio",
       voice_aliases: aliases
@@ -1300,6 +1351,7 @@
     const data = await res.json().catch(() => ({}));
     if (!res.ok) return toast(data?.error?.message || "保存失败", true);
     currentConfig = data.config;
+    syncBrandIcon(currentConfig.app_icon_theme || "auto");
     toast(data.restart_required ? "设置已保存（修改端口需重启生效）" : "设置已保存并立即生效");
   };
 
@@ -1328,6 +1380,10 @@
   };
 
   refreshHealthAndVoices();
+  fetch("/api/config").then(r => r.json()).then(d => {
+    currentConfig = d.config;
+    syncBrandIcon(currentConfig ? currentConfig.app_icon_theme : "auto");
+  }).catch(() => syncBrandIcon("auto"));
 })();
 </script>
 </body>

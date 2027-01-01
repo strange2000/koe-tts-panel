@@ -17,6 +17,7 @@ use tower_http::cors::{Any, CorsLayer};
 
 use crate::config::AppConfig;
 use crate::engine::{EngineManager, RouteTarget};
+use crate::icons::{ICON_DARK_64_PNG, ICON_LIGHT_64_PNG};
 use crate::paths::AppPaths;
 use crate::registry::{
     DownloadProgress, SharedDownloadProgress, delete_engine_models, download_models,
@@ -33,6 +34,7 @@ pub struct AppState {
     pub engines: Arc<EngineManager>,
     pub download: SharedDownloadProgress,
     pub bound_addr: String,
+    pub on_config_changed: Arc<std::sync::RwLock<Option<Arc<dyn Fn() + Send + Sync>>>>,
 }
 
 impl AppState {
@@ -44,6 +46,21 @@ impl AppState {
             engines,
             download: Arc::new(RwLock::new(DownloadProgress::default())),
             bound_addr,
+            on_config_changed: Arc::new(std::sync::RwLock::new(None)),
+        }
+    }
+
+    pub fn set_config_changed_hook(&self, hook: Arc<dyn Fn() + Send + Sync>) {
+        if let Ok(mut guard) = self.on_config_changed.write() {
+            *guard = Some(hook);
+        }
+    }
+
+    fn notify_config_changed(&self) {
+        if let Ok(guard) = self.on_config_changed.read() {
+            if let Some(ref hook) = *guard {
+                hook();
+            }
         }
     }
 }
@@ -56,6 +73,8 @@ pub fn build_router(state: AppState) -> Router {
 
     Router::new()
         .route("/", get(serve_index))
+        .route("/assets/icon-light.png", get(serve_icon_light))
+        .route("/assets/icon-dark.png", get(serve_icon_dark))
         .route("/health", get(health))
         .route("/v1/models", get(list_models))
         .route("/v1/voices", get(list_voices))
@@ -75,6 +94,20 @@ pub fn build_router(state: AppState) -> Router {
 
 async fn serve_index() -> Html<&'static str> {
     Html(INDEX_HTML)
+}
+
+async fn serve_icon_light() -> impl IntoResponse {
+    (
+        [(header::CONTENT_TYPE, "image/png"), (header::CACHE_CONTROL, "public, max-age=86400")],
+        ICON_LIGHT_64_PNG,
+    )
+}
+
+async fn serve_icon_dark() -> impl IntoResponse {
+    (
+        [(header::CONTENT_TYPE, "image/png"), (header::CACHE_CONTROL, "public, max-age=86400")],
+        ICON_DARK_64_PNG,
+    )
 }
 
 async fn health(State(state): State<AppState>) -> impl IntoResponse {
@@ -465,14 +498,16 @@ async fn get_config(State(state): State<AppState>) -> impl IntoResponse {
 
 async fn update_config(
     State(state): State<AppState>,
-    Json(new_cfg): Json<AppConfig>,
+    Json(mut new_cfg): Json<AppConfig>,
 ) -> Response {
+    new_cfg.sanitize();
     let old = state.config.read().await.clone();
     let restart_required = old.host != new_cfg.host || old.port != new_cfg.port;
     if let Err(e) = new_cfg.save(&state.paths.config_file) {
         return json_error(StatusCode::INTERNAL_SERVER_ERROR, &e);
     }
     *state.config.write().await = new_cfg.clone();
+    state.notify_config_changed();
     Json(serde_json::json!({
         "ok": true,
         "restart_required": restart_required,
