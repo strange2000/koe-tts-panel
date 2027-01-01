@@ -1,0 +1,9 @@
+/target
+Cargo.lock
+models/
+dicts/
+config.toml
+*.log
+*.wav
+.DS_Store
+Thumbs.db

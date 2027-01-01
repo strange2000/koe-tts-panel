@@ -1,0 +1,54 @@
+[package]
+name = "koe-tts-panel"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "Portable pure-Rust offline multilingual TTS panel & OpenAI/MiMo compatible local server (mili-tts + chibi-tts)"
+repository = "https://github.com/strange2000/koe-tts-panel"
+
+[features]
+default = ["desktop"]
+desktop = ["dep:tao", "dep:tray-icon", "dep:wry", "dep:arboard"]
+
+[dependencies]
+# Core TTS & frontend crates (unified on matching chibi-core revision)
+chibi-core = { git = "https://github.com/kevinzhow/chibi_tts_flutter.git", rev = "f0da3a1bb62d09ccec84401378bc63c64692b373" }
+chibi-yomi = { git = "https://github.com/kevinzhow/chibi_tts_flutter.git", rev = "f0da3a1bb62d09ccec84401378bc63c64692b373" }
+chibi-tts = { git = "https://github.com/kevinzhow/chibi_tts_flutter.git", rev = "f0da3a1bb62d09ccec84401378bc63c64692b373" }
+zh_frontend = { git = "https://github.com/kevinzhow/mili-tts.git", rev = "e993a998ac4ef55d090f2c5bd6f881749eac1f8a", features = ["neural-yomi"] }
+en_frontend = { git = "https://github.com/kevinzhow/mili-tts.git", rev = "e993a998ac4ef55d090f2c5bd6f881749eac1f8a" }
+unicode-normalization = "0.1"
+
+# HTTP server & async runtime
+axum = { version = "0.8", features = ["json", "query"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "net", "signal", "fs"] }
+tokio-stream = "0.1"
+futures-util = "0.3"
+tower-http = { version = "0.6", features = ["cors"] }
+
+# CLI, config, serialization, crypto & downloader
+clap = { version = "4.5", features = ["derive"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = "0.8"
+base64 = "0.22"
+sha2 = "0.10"
+hex = "0.4"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "stream", "json"] }
+open = "5"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+
+[target.'cfg(any(target_os = "windows", target_os = "macos"))'.dependencies]
+tao = { version = "0.34", optional = true }
+tray-icon = { version = "0.21", optional = true }
+wry = { version = "0.53", optional = true }
+arboard = { version = "3.4", optional = true }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+windows-sys = { version = "0.59", features = ["Win32_System_Console"] }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = "symbols"

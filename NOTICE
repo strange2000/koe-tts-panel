@@ -1,0 +1,21 @@
+koe-tts-panel
+Copyright 2027 strange2000
+
+This project builds upon and bundles Rust crates from the following open-source projects:
+
+- kevinzhow/mili-tts (Apache-2.0):
+  Pure-Rust Mandarin & English frontends (`zh_frontend`, `en_frontend`),
+  `bilingual.rs` zh-en-l1-1 sentence reader, and v0.3.x GGUF/FiLM weights.
+  https://github.com/kevinzhow/mili-tts
+
+- kevinzhow/chibi_tts_flutter (Apache-2.0 / MIT):
+  Unified Rust crates (`chibi-core`, `chibi-yomi`, `chibi-tts` with FiLM adapter support).
+  https://github.com/kevinzhow/chibi_tts_flutter
+
+- simulacra-inc/chibi-tts, simulacra-inc/chibi-yomi, simulacra-inc/chibi-runtime (Apache-2.0 / MIT):
+  Ultra-lightweight Japanese neural TTS, reading/pitch-accent frontend, and GGUF runtime.
+  https://github.com/simulacra-inc/chibi-tts
+
+- n4ze3m/tiny-voca (Apache-2.0):
+  Original lightweight source-filter TTS architecture.
+  https://github.com/n4ze3m/tiny-voca

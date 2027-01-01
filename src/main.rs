@@ -1,0 +1,279 @@
+#![cfg_attr(
+    all(target_os = "windows", feature = "desktop", not(debug_assertions)),
+    windows_subsystem = "windows"
+)]
+
+mod config;
+#[cfg(all(feature = "desktop", any(target_os = "windows", target_os = "macos")))]
+mod desktop;
+mod engine;
+mod paths;
+mod registry;
+mod server;
+mod wav;
+
+use std::fs::OpenOptions;
+use std::io::Write;
+use std::path::PathBuf;
+use std::sync::OnceLock;
+use std::sync::atomic::AtomicBool;
+
+use clap::{Parser, Subcommand};
+
+use crate::config::AppConfig;
+use crate::engine::EngineManager;
+use crate::paths::AppPaths;
+use crate::registry::{download_models, inspect_engine_statuses};
+use crate::server::{AppState, build_router};
+use crate::wav::{SAMPLE_RATE, encode_wav_from_f32};
+
+static LOG_PATH: OnceLock<PathBuf> = OnceLock::new();
+
+pub fn log_line(msg: &str) {
+    let ts = chrono::Local::now().format("%Y-%m-%d %H:%M:%S");
+    let line = format!("[{ts}] {msg}");
+    eprintln!("{line}");
+    if let Some(p) = LOG_PATH.get() {
+        if let Ok(mut f) = OpenOptions::new().create(true).append(true).open(p) {
+            let _ = writeln!(f, "{line}");
+        }
+    }
+}
+
+#[derive(Parser)]
+#[command(
+    name = "koe-tts-panel",
+    version,
+    about = "Portable pure-Rust offline multilingual TTS panel & OpenAI/MiMo local server"
+)]
+struct Cli {
+    /// Custom portable data directory (defaults to executable directory)
+    #[arg(long, global = true)]
+    data_dir: Option<PathBuf>,
+
+    #[command(subcommand)]
+    command: Option<Command>,
+}
+
+#[derive(Subcommand)]
+enum Command {
+    /// Start the TTS server (and tray/GUI panel on Windows & macOS unless --headless)
+    Serve {
+        /// Override listen host (default from config.toml, usually 127.0.0.1)
+        #[arg(long)]
+        host: Option<String>,
+        /// Override listen port (default from config.toml, usually 18765)
+        #[arg(long)]
+        port: Option<u16>,
+        /// Run headless without tray icon or GUI window
+        #[arg(long)]
+        headless: bool,
+        /// Start minimized in tray without opening the GUI window
+        #[arg(long)]
+        no_window: bool,
+        /// Open system browser automatically (headless / Linux mode)
+        #[arg(long)]
+        open_browser: bool,
+    },
+    /// Download and SHA-256 verify open-source voice models into portable models/
+    Download {
+        /// Which engine models to download: all, mili, or chibi
+        #[arg(default_value = "all")]
+        engine: String,
+        /// Custom Hugging Face base URL (e.g. https://hf-mirror.com)
+        #[arg(long)]
+        mirror: Option<String>,
+    },
+    /// Synthesize text directly to a local 24 kHz WAV file from CLI
+    Speak {
+        /// Text to synthesize (Chinese, English, mixed, or Japanese)
+        text: String,
+        /// Voice ID or alias (default: auto)
+        #[arg(short, long)]
+        voice: Option<String>,
+        /// Speaking speed multiplier (e.g. 1.0)
+        #[arg(short, long)]
+        speed: Option<f32>,
+        /// Output WAV file path
+        #[arg(short, long, default_value = "output.wav")]
+        output: PathBuf,
+    },
+    /// Print portable data paths and downloaded model status
+    Status,
+}
+
+#[cfg(target_os = "windows")]
+fn attach_parent_console_if_cli() {
+    // Only attach to parent PowerShell/CMD when invoked with CLI arguments.
+    if std::env::args_os().len() > 1 {
+        unsafe {
+            windows_sys::Win32::System::Console::AttachConsole(
+                windows_sys::Win32::System::Console::ATTACH_PARENT_PROCESS,
+            );
+        }
+    }
+}
+
+fn main() {
+    #[cfg(target_os = "windows")]
+    attach_parent_console_if_cli();
+
+    let cli = Cli::parse();
+    let paths = AppPaths::resolve(cli.data_dir.as_deref());
+    let _ = paths.ensure_dirs();
+    let _ = LOG_PATH.set(paths.log_file.clone());
+
+    let mut cfg = AppConfig::load_or_create(&paths.config_file);
+
+    match cli.command {
+        Some(Command::Download { engine, mirror }) => {
+            let base = mirror.unwrap_or_else(|| cfg.hf_mirror.clone());
+            let rt = tokio::runtime::Runtime::new().expect("tokio runtime");
+            match rt.block_on(download_models(&paths, &engine, &base, None, true)) {
+                Ok(()) => println!("Done! Models saved under {}", paths.models_dir.display()),
+                Err(e) => {
+                    eprintln!("Error: {e}");
+                    std::process::exit(1);
+                }
+            }
+        }
+        Some(Command::Speak {
+            text,
+            voice,
+            speed,
+            output,
+        }) => {
+            let mgr = EngineManager::new(paths.clone());
+            let cancel = AtomicBool::new(false);
+            let mut all_samples = Vec::new();
+            match mgr.synthesize_stream(&text, voice.as_deref(), speed, &cfg, &cancel, |chunk| {
+                all_samples.extend_from_slice(&chunk);
+                Ok(())
+            }) {
+                Ok((target, used_voice)) => {
+                    let wav = encode_wav_from_f32(&all_samples, SAMPLE_RATE);
+                    if let Err(e) = std::fs::write(&output, &wav) {
+                        eprintln!("Failed to write {}: {e}", output.display());
+                        std::process::exit(1);
+                    }
+                    let dur = all_samples.len() as f64 / SAMPLE_RATE as f64;
+                    println!(
+                        "Wrote {} ({dur:.2}s, engine={target:?}, voice={used_voice})",
+                        output.display()
+                    );
+                }
+                Err(e) => {
+                    eprintln!("Error: {e}");
+                    std::process::exit(1);
+                }
+            }
+        }
+        Some(Command::Status) => {
+            println!("koe-tts-panel v{}", env!("CARGO_PKG_VERSION"));
+            println!("Data dir:   {}", paths.root.display());
+            println!("Config:     {}", paths.config_file.display());
+            println!("Listen:     {}", cfg.bind_addr());
+            for s in inspect_engine_statuses(&paths) {
+                println!(
+                    "Engine {:<6} | ready={} | files={}/{} | {:.2} MB / {:.2} MB",
+                    s.id,
+                    s.ready,
+                    s.downloaded_files,
+                    s.total_files,
+                    s.installed_bytes as f64 / 1_048_576.0,
+                    s.expected_bytes as f64 / 1_048_576.0
+                );
+            }
+        }
+        Some(Command::Serve {
+            host,
+            port,
+            headless,
+            no_window,
+            open_browser,
+        }) => {
+            if let Some(h) = host {
+                cfg.host = h;
+            }
+            if let Some(p) = port {
+                cfg.port = p;
+            }
+            run_server(paths, cfg, headless, no_window, open_browser);
+        }
+        None => {
+            run_server(paths, cfg, false, false, false);
+        }
+    }
+}
+
+fn run_server(
+    paths: AppPaths,
+    cfg: AppConfig,
+    headless: bool,
+    no_window: bool,
+    open_browser: bool,
+) {
+    let rt = tokio::runtime::Runtime::new().expect("tokio runtime");
+    let bind_addr = cfg.bind_addr();
+    let listener = match rt.block_on(tokio::net::TcpListener::bind(&bind_addr)) {
+        Ok(l) => l,
+        Err(e) => {
+            log_line(&format!("Failed to bind {bind_addr}: {e}"));
+            std::process::exit(1);
+        }
+    };
+    let actual_addr = listener
+        .local_addr()
+        .map(|a| a.to_string())
+        .unwrap_or_else(|_| bind_addr.clone());
+    let base_url = format!("http://{actual_addr}");
+
+    let any_ready = inspect_engine_statuses(&paths).iter().any(|s| s.ready);
+    let open_immediately = !no_window && (cfg.open_on_start || !any_ready);
+
+    let state = AppState::new(paths.clone(), cfg, actual_addr.clone());
+    let router = build_router(state.clone());
+
+    log_line(&format!(
+        "Koe TTS Panel v{} listening on {} (data: {})",
+        env!("CARGO_PKG_VERSION"),
+        base_url,
+        paths.root.display()
+    ));
+
+    #[cfg(all(feature = "desktop", any(target_os = "windows", target_os = "macos")))]
+    if !headless {
+        let server_handle = rt.spawn(async move {
+            if let Err(e) = axum::serve(listener, router).await {
+                log_line(&format!("HTTP server error: {e}"));
+            }
+        });
+        if let Err(e) = desktop::run_desktop_shell(state, base_url, open_immediately) {
+            log_line(&format!("Desktop shell error: {e}"));
+        }
+        server_handle.abort();
+        return;
+    }
+
+    // Headless / Linux mode
+    let _ = headless;
+    if open_browser || (!no_window && cfg!(target_os = "linux") && std::env::var("DISPLAY").is_ok())
+    {
+        let _ = open::that(&base_url);
+    }
+
+    rt.block_on(async move {
+        println!("Panel & API ready at {base_url}");
+        if let Err(e) = axum::serve(listener, router)
+            .with_graceful_shutdown(shutdown_signal())
+            .await
+        {
+            log_line(&format!("HTTP server error: {e}"));
+        }
+    });
+}
+
+async fn shutdown_signal() {
+    let _ = tokio::signal::ctrl_c().await;
+    log_line("Shutting down Koe TTS Panel...");
+}
