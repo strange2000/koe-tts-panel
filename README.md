@@ -237,9 +237,9 @@ koe-tts-panel --data-dir "D:\MyTTSData" serve --headless --port 18765
 ## 🗺️ 路线图
 
 * [x] **v0.1.0**：`mili-tts`（中英双语 + 126 KB 音色自动扫描 + 运行时词典）+ `chibi-tts`（日语懒加载 + 重音词典）、OpenAI & MiMo 双协议、WinUI 3 / macOS HIG / Web 三套界面、托盘/菜单栏、四平台云端发版
-* [x] **v0.2.0**：纯 Rust MP3 编码导出与 OpenAI/MiMo `mp3` 响应支持、内置离线 MCP Server 子命令（`koe-tts-panel mcp`）
-* [x] **v0.2.1–v0.2.3**：三端「开机静默自启」开关（Windows 注册表 / macOS LaunchAgents / Linux XDG）、下载完成后进度条自动收起，聚焦高音质 `mili-tts` + `chibi-tts` 双引擎
-* [ ] **v0.2.x / v0.3.0**：SRT 字幕批量配音、Opus 导出及 ONNX 可选引擎扩展（KittenTTS / Piper / Kokoro）
+* [x] **v0.2.0–v0.2.3**：纯 Rust MP3 编码导出与 OpenAI/MiMo `mp3` 响应、内置离线 MCP Server（`koe-tts-panel mcp`）、三端「开机静默自启」开关（Windows 注册表 / macOS LaunchAgents / Linux XDG）、下载进度条自动收起
+* [ ] **v0.2.x**：配音台长文本分段 / SRT 字幕批量配音、Opus 音频导出
+* [ ] **v0.3.0（音质与多语种大升级 · 可选 ONNX 引擎扩展）**：在保持核心便携包极轻量的前提下，按需支持高品质 ONNX 引擎——**`Kokoro-82M`**（含 `v1.1-zh`，中/英/日自然度大升级）、**`Piper`**（30+ 语种补齐韩/法/德/西/俄等）与 **`KittenTTS`**（15–25 MB 轻量高清晰英语）
 
 ---
 

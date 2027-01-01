@@ -237,9 +237,9 @@ koe-tts-panel --data-dir ./my-tts-data serve --headless --port 18765
 ## 🗺️ Roadmap
 
 * [x] **v0.1.0**: `mili-tts` (ZH/EN + 126 KB voice auto-scan + runtime dicts) + `chibi-tts` (lazy JA + accent dict), OpenAI & MiMo dual APIs, WinUI 3 / macOS HIG / Web UIs, tray/menu bar, four-platform cloud releases
-* [x] **v0.2.0**: Pure-Rust MP3 export & OpenAI/MiMo `mp3` support, built-in offline MCP server (`koe-tts-panel mcp`)
-* [x] **v0.2.1–v0.2.3**: Cross-platform silent auto-start at login (Windows Run / macOS LaunchAgents / Linux XDG), auto-hiding download progress bar, focused on high-quality `mili-tts` + `chibi-tts`
-* [ ] **v0.2.x / v0.3.0**: Batch SRT dubbing, Opus export, and optional ONNX engines (KittenTTS / Piper / Kokoro)
+* [x] **v0.2.0–v0.2.3**: Pure-Rust MP3 export & OpenAI/MiMo `mp3` responses, built-in offline MCP server (`koe-tts-panel mcp`), cross-platform silent auto-start at login (Windows Run / macOS LaunchAgents / Linux XDG), auto-hiding download progress card
+* [ ] **v0.2.x**: Long-text / SRT subtitle batch dubbing in Studio, Opus audio export
+* [ ] **v0.3.0 (Audio Quality & Multilingual Upgrade · Optional ONNX Engines)**: Keep the core portable binary ultra-light while adding opt-in high-quality ONNX engines — **`Kokoro-82M`** (incl. `v1.1-zh` for near-cloud ZH/EN/JA fidelity), **`Piper`** (30+ languages: KO/FR/DE/ES/RU/etc.), and **`KittenTTS`** (15–25 MB crisp English)
 
 ---
 
