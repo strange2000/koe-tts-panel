@@ -187,7 +187,8 @@
 
   .app-shell {
     display: flex;
-    min-height: 100vh;
+    height: 100vh;
+    overflow: hidden;
   }
 
   /* --- Desktop Sidebar Layout (macOS & WinUI) --- */
@@ -197,12 +198,14 @@
 
   .sidebar {
     width: 220px;
+    height: 100vh;
     flex-shrink: 0;
     background: var(--sidebar-bg);
     border-right: 1px solid var(--border);
     display: flex;
     flex-direction: column;
     padding: 16px 10px 14px;
+    overflow-y: auto;
     user-select: none;
   }
   html[data-platform="macos"] .sidebar {
@@ -361,6 +364,7 @@
     min-width: 0;
     display: flex;
     flex-direction: column;
+    overflow-y: auto;
   }
   .main-content {
     width: 100%;
@@ -928,7 +932,7 @@
           <div class="card-title">
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
               <span>软件更新</span>
-              <span class="badge" id="upd-cur-ver">v0.1.4</span>
+              <span class="badge" id="upd-cur-ver">v0.1.5</span>
               <span class="badge" id="upd-status-badge" style="display:none;"></span>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
@@ -1041,7 +1045,7 @@
           <div class="card-title">
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
               <span>软件更新</span>
-              <span class="badge" id="upd-cur-ver">v0.1.4</span>
+              <span class="badge" id="upd-cur-ver">v0.1.5</span>
               <span class="badge" id="upd-status-badge" style="display:none;"></span>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">

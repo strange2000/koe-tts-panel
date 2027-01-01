@@ -16,6 +16,8 @@ use crate::registry::build_http_client;
 pub const RELEASES_PAGE_URL: &str = "https://github.com/strange2000/koe-tts-panel/releases";
 const LATEST_RELEASE_API: &str =
     "https://api.github.com/repos/strange2000/koe-tts-panel/releases/latest";
+const LATEST_RELEASE_WEB: &str =
+    "https://github.com/strange2000/koe-tts-panel/releases/latest";
 
 #[derive(Clone, Debug, Serialize)]
 pub struct UpdateCheckResult {
@@ -80,6 +82,11 @@ struct GithubAsset {
     browser_download_url: String,
 }
 
+#[derive(Deserialize)]
+struct GithubWebLatest {
+    tag_name: Option<String>,
+}
+
 pub fn expected_asset_name() -> Option<&'static str> {
     #[cfg(all(target_os = "windows", target_arch = "x86_64"))]
     {
@@ -141,10 +148,35 @@ pub fn is_newer_version(current: &str, latest: &str) -> bool {
 
 /// Manually checks GitHub Releases for the latest version.
 /// Never invoked automatically — strictly user-triggered to honor the pure-offline commitment.
+/// Automatically falls back to `github.com/.../releases/latest` when `api.github.com` is
+/// rate-limited (HTTP 403/429 on shared proxy IPs).
 pub async fn check_for_updates(
     progress: &SharedUpdateProgress,
 ) -> Result<UpdateCheckResult, String> {
     let client = build_http_client()?;
+
+    let result = match check_via_github_api(&client).await {
+        Ok(res) => res,
+        Err(api_err) => match check_via_github_web(&client).await {
+            Ok(res) => res,
+            Err(web_err) => {
+                return Err(format!("{api_err}；免限流回退也失败：{web_err}"));
+            }
+        },
+    };
+
+    {
+        let mut guard = progress.write().await;
+        guard.last_check = Some(result.clone());
+        if !guard.active {
+            guard.error = None;
+        }
+    }
+
+    Ok(result)
+}
+
+async fn check_via_github_api(client: &reqwest::Client) -> Result<UpdateCheckResult, String> {
     let resp = client
         .get(LATEST_RELEASE_API)
         .header("Accept", "application/vnd.github+json")
@@ -153,13 +185,7 @@ pub async fn check_for_updates(
         .map_err(|e| format!("无法连接 GitHub Releases API: {e:#}"))?;
 
     if !resp.status().is_success() {
-        let code = resp.status();
-        let hint = if code.as_u16() == 403 {
-            "（可能触发了 GitHub API 匿名速率限制，可直接点击下方前往 Release 页面查看）"
-        } else {
-            ""
-        };
-        return Err(format!("GitHub API 返回 HTTP {code}{hint}"));
+        return Err(format!("GitHub API 返回 HTTP {}", resp.status()));
     }
 
     let release: GithubRelease = resp
@@ -183,7 +209,7 @@ pub async fn check_for_updates(
         .iter()
         .find(|a| a.name.eq_ignore_ascii_case("SHA256SUMS.txt"));
 
-    let result = UpdateCheckResult {
+    Ok(UpdateCheckResult {
         current_version: current,
         latest_version: latest,
         has_update,
@@ -204,17 +230,90 @@ pub async fn check_for_updates(
         sha256sums_url: sha_asset.map(|a| a.browser_download_url.clone()),
         can_auto_update: matched_asset.is_some(),
         checked_at: chrono::Local::now().format("%Y-%m-%d %H:%M:%S").to_string(),
-    };
+    })
+}
 
-    {
-        let mut guard = progress.write().await;
-        guard.last_check = Some(result.clone());
-        if !guard.active {
-            guard.error = None;
+/// Rate-limit-free fallback using `github.com/.../releases/latest` (Accept: application/json +
+/// redirect URL), which is unaffected by the 60 req/hr unauthenticated `api.github.com` limit
+/// commonly hit on shared VPN/proxy exit IPs.
+async fn check_via_github_web(client: &reqwest::Client) -> Result<UpdateCheckResult, String> {
+    let resp = client
+        .get(LATEST_RELEASE_WEB)
+        .header("Accept", "application/json")
+        .send()
+        .await
+        .map_err(|e| format!("无法连接 github.com: {e:#}"))?;
+
+    if !resp.status().is_success() {
+        return Err(format!("github.com 返回 HTTP {}", resp.status()));
+    }
+
+    let final_url = resp.url().as_str().to_string();
+    let body_tag = resp
+        .json::<GithubWebLatest>()
+        .await
+        .ok()
+        .and_then(|j| j.tag_name)
+        .filter(|t| !t.trim().is_empty());
+
+    let url_tag = final_url
+        .split("/releases/tag/")
+        .nth(1)
+        .map(|s| s.split(['?', '#', '/']).next().unwrap_or("").to_string())
+        .filter(|t| !t.trim().is_empty());
+
+    let tag = body_tag
+        .or(url_tag)
+        .ok_or_else(|| "未能从 GitHub 页面解析最新版本号".to_string())?;
+
+    let current = env!("CARGO_PKG_VERSION").to_string();
+    let latest = tag.trim_start_matches(['v', 'V']).to_string();
+    let has_update = is_newer_version(&current, &latest);
+
+    let release_url = format!(
+        "https://github.com/strange2000/koe-tts-panel/releases/tag/{tag}"
+    );
+    let want_asset = expected_asset_name();
+    let asset_name = want_asset.map(|s| s.to_string());
+    let asset_url = want_asset.map(|name| {
+        format!("https://github.com/strange2000/koe-tts-panel/releases/download/{tag}/{name}")
+    });
+    let sha256sums_url = Some(format!(
+        "https://github.com/strange2000/koe-tts-panel/releases/download/{tag}/SHA256SUMS.txt"
+    ));
+
+    let mut asset_size = 0u64;
+    if has_update {
+        if let Some(ref url) = asset_url {
+            if let Ok(head_resp) = client.head(url).send().await {
+                if head_resp.status().is_success() {
+                    asset_size = head_resp.content_length().unwrap_or(0);
+                }
+            }
         }
     }
 
-    Ok(result)
+    let release_notes = if has_update {
+        "已通过 GitHub 免限流通道检测到新版本（当前出口 IP 触发了 api.github.com 匿名限流，不影响自动更新）。\n可直接点击上方「一键下载并自动更新」，或点击「前往该版本下载页」查看完整更新说明。".into()
+    } else {
+        String::new()
+    };
+
+    Ok(UpdateCheckResult {
+        current_version: current,
+        latest_version: latest,
+        has_update,
+        release_name: format!("Koe TTS Panel {tag}"),
+        release_notes,
+        release_url,
+        published_at: String::new(),
+        can_auto_update: asset_url.is_some(),
+        asset_name,
+        asset_url,
+        asset_size,
+        sha256sums_url,
+        checked_at: chrono::Local::now().format("%Y-%m-%d %H:%M:%S").to_string(),
+    })
 }
 
 /// Downloads the matched release archive, verifies SHA-256 (when `SHA256SUMS.txt` is published),
