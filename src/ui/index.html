@@ -727,6 +727,58 @@
     transition: opacity 0.12s;
   }
   .ext-link:hover { opacity: 0.82; text-decoration: underline; }
+
+  .privacy-note {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    padding: 10px 13px;
+    border-radius: var(--radius-ctrl);
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    font-size: 12.5px;
+    color: var(--text-2);
+    line-height: 1.55;
+    margin-bottom: 12px;
+  }
+  .update-box {
+    margin-top: 12px;
+    padding: 13px 14px;
+    border-radius: var(--radius-ctrl);
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+  }
+  .release-notes {
+    margin-top: 10px;
+    max-height: 180px;
+    overflow-y: auto;
+    padding: 10px 12px;
+    border-radius: var(--radius-ctrl);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    font-family: var(--mono);
+    font-size: 12px;
+    line-height: 1.55;
+    white-space: pre-wrap;
+    word-break: break-word;
+    color: var(--text-2);
+  }
+  .side-update-btn {
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--text-2);
+    font: inherit;
+    font-size: 11.5px;
+    padding: 4px 8px;
+    border-radius: var(--radius-ctrl);
+    cursor: pointer;
+    text-align: center;
+    transition: all 0.12s ease;
+  }
+  .side-update-btn:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
 </style>
 </head>
 <body>
@@ -772,6 +824,7 @@
         <span id="side-status">连接中...</span>
       </div>
       <div class="brand-sub" id="side-addr">127.0.0.1:18765</div>
+      <button class="side-update-btn" onclick="openUpdateSection(true)" title="不会后台偷偷联网，仅在手动点击时检查">检查更新（仅手动）</button>
     </div>
   </aside>
 
@@ -797,7 +850,10 @@
           <button class="web-tab" data-view="connect">接入指南</button>
         </div>
 
-        <button class="btn btn-sm" id="theme-toggle-btn" title="切换浅色/深色">主题</button>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <button class="btn btn-sm" onclick="openUpdateSection(true)" title="仅在手动点击时检查更新">检查更新</button>
+          <button class="btn btn-sm" id="theme-toggle-btn" title="切换浅色/深色">主题</button>
+        </div>
       </div>
     </header>
 
@@ -868,6 +924,53 @@
           </div>
         </div>
 
+        <div class="card" id="update-card">
+          <div class="card-title">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <span>软件更新</span>
+              <span class="badge" id="upd-cur-ver">v0.1.4</span>
+              <span class="badge" id="upd-status-badge" style="display:none;"></span>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button class="btn btn-sm" onclick="openExternal('https://github.com/strange2000/koe-tts-panel/releases')">前往下载页 ↗</button>
+              <button class="btn btn-primary btn-sm" id="btn-check-update" onclick="checkUpdates()">检查更新</button>
+            </div>
+          </div>
+
+          <div class="privacy-note">
+            <span>🔒</span>
+            <div>
+              <strong>纯离线隐私承诺（零后台静默联网）</strong>：本软件<strong>绝不会在启动时或后台自动联网</strong>检查更新，也不会上报任何统计信息。需要获取新版本时，请手动点击右上角「检查更新」，或随时点击「前往下载页」。
+            </div>
+          </div>
+
+          <div class="update-box hidden" id="upd-result-box">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+              <div>
+                <div class="row-label" id="upd-result-title">-</div>
+                <div class="row-hint" id="upd-result-meta">-</div>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;" id="upd-actions">
+                <button class="btn btn-sm" id="btn-upd-release-page" onclick="openCheckedReleasePage()">前往该版本下载页 ↗</button>
+                <button class="btn btn-primary btn-sm hidden" id="btn-install-update" onclick="startInstallUpdate()">一键下载并自动更新</button>
+              </div>
+            </div>
+            <div class="row-hint hidden" id="upd-preserve-hint" style="margin-top:8px;">
+              将自动核对 <code>SHA256SUMS.txt</code> 并原地替换程序，已下载的 <code>models/</code>、<code>dicts/</code> 与 <code>config.toml</code> 将完整保留。
+            </div>
+            <pre class="release-notes hidden" id="upd-release-notes"></pre>
+          </div>
+
+          <div class="update-box hidden" id="upd-progress-box">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
+              <span class="row-label" id="upd-prog-title">正在下载更新...</span>
+              <span class="stats-text" id="upd-prog-pct">0%</span>
+            </div>
+            <div class="row-hint" id="upd-prog-msg" style="margin-top:4px;">准备中...</div>
+            <div class="progress-wrap"><div class="progress-fill" id="upd-prog-bar"></div></div>
+          </div>
+        </div>
+
         <div class="group-card">
           <div class="group-row">
             <div>
@@ -932,6 +1035,53 @@
             <p class="page-desc">所有更改实时写入便携目录下的 config.toml，支持跨系统共享盘。</p>
           </div>
           <button class="btn btn-primary btn-sm" onclick="saveSettings()">保存设置</button>
+        </div>
+
+        <div class="card" id="update-card">
+          <div class="card-title">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <span>软件更新</span>
+              <span class="badge" id="upd-cur-ver">v0.1.4</span>
+              <span class="badge" id="upd-status-badge" style="display:none;"></span>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button class="btn btn-sm" onclick="openExternal('https://github.com/strange2000/koe-tts-panel/releases')">前往下载页 ↗</button>
+              <button class="btn btn-primary btn-sm" id="btn-check-update" onclick="checkUpdates()">检查更新</button>
+            </div>
+          </div>
+
+          <div class="privacy-note">
+            <span>🔒</span>
+            <div>
+              <strong>纯离线隐私承诺（零后台静默联网）</strong>：本软件<strong>绝不会在启动时或后台自动联网</strong>检查更新，也不会上报任何统计信息。需要获取新版本时，请手动点击右上角「检查更新」，或随时点击「前往下载页」。
+            </div>
+          </div>
+
+          <div class="update-box hidden" id="upd-result-box">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+              <div>
+                <div class="row-label" id="upd-result-title">-</div>
+                <div class="row-hint" id="upd-result-meta">-</div>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;" id="upd-actions">
+                <button class="btn btn-sm" id="btn-upd-release-page" onclick="openCheckedReleasePage()">前往该版本下载页 ↗</button>
+                <button class="btn btn-primary btn-sm hidden" id="btn-install-update" onclick="startInstallUpdate()">一键下载并自动更新</button>
+              </div>
+            </div>
+            <div class="row-hint hidden" id="upd-preserve-hint" style="margin-top:8px;">
+              将自动核对 <code>SHA256SUMS.txt</code> 并原地替换程序，已下载的 <code>models/</code>、<code>dicts/</code> 与 <code>config.toml</code> 将完整保留。
+            </div>
+            <pre class="release-notes hidden" id="upd-release-notes"></pre>
+          </div>
+
+          <div class="update-box hidden" id="upd-progress-box">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
+              <span class="row-label" id="upd-prog-title">正在下载更新...</span>
+              <span class="stats-text" id="upd-prog-pct">0%</span>
+            </div>
+            <div class="row-hint" id="upd-prog-msg" style="margin-top:4px;">准备中...</div>
+            <div class="progress-wrap"><div class="progress-fill" id="upd-prog-bar"></div></div>
+          </div>
         </div>
 
         <div class="group-card">
@@ -1094,6 +1244,10 @@
   let currentDictLang = "zh";
   let lastWavUrl = null;
   let dlPollTimer = null;
+  let updPollTimer = null;
+  let restartPollTimer = null;
+  let lastUpdateCheck = null;
+  let runningVersion = "";
   let activeView = "studio";
   let anyModelReady = false;
   let settingsDirty = false;
@@ -1136,7 +1290,19 @@
     setSettingsDirty(settingsDirty);
     if (name === "models") refreshModels();
     if (name === "dicts") loadDict(currentDictLang);
-    if (name === "settings") loadSettings();
+    if (name === "settings") {
+      loadSettings();
+      refreshUpdateStatus();
+    }
+  };
+
+  window.openUpdateSection = function(triggerCheck = false) {
+    switchView("settings");
+    setTimeout(() => {
+      const card = document.getElementById("update-card");
+      if (card) card.scrollIntoView({ behavior: "smooth", block: "start" });
+      if (triggerCheck) checkUpdates();
+    }, 60);
   };
 
   window.openExternal = async function(url) {
@@ -1200,8 +1366,11 @@
       const vData = await vRes.json();
 
       anyModelReady = (health.models || []).some(m => m.ready);
+      runningVersion = health.version || "";
       updateMissingBanner();
       document.getElementById("sidebar-version").textContent = "v" + health.version;
+      const updVerEl = document.getElementById("upd-cur-ver");
+      if (updVerEl) updVerEl.textContent = "当前 v" + health.version;
       document.getElementById("side-addr").textContent = health.bind_addr;
       document.getElementById("side-dot").className = "dot" + (anyModelReady ? "" : " warn");
       document.getElementById("side-status").textContent = anyModelReady ? "服务运行中" : "等待下载模型";
@@ -1529,11 +1698,208 @@
     }
   };
 
+  // --- Manual Check & One-Click Auto Update ---
+  function renderUpdateCheck(res) {
+    if (!res) return;
+    lastUpdateCheck = res;
+    const box = document.getElementById("upd-result-box");
+    const badge = document.getElementById("upd-status-badge");
+    const title = document.getElementById("upd-result-title");
+    const meta = document.getElementById("upd-result-meta");
+    const btnInstall = document.getElementById("btn-install-update");
+    const hint = document.getElementById("upd-preserve-hint");
+    const notes = document.getElementById("upd-release-notes");
+
+    box.classList.remove("hidden");
+    badge.style.display = "inline-flex";
+
+    const pubDate = res.published_at ? res.published_at.slice(0, 10) : "";
+    if (res.has_update) {
+      badge.className = "badge warn";
+      badge.textContent = "发现新版本 v" + res.latest_version;
+      title.textContent = `发现新版本：v${res.latest_version}（当前 v${res.current_version}）`;
+      const sizeStr = res.asset_size > 0 ? ` · 安装包 ${(res.asset_size / 1048576).toFixed(1)} MB` : "";
+      meta.textContent = `${res.release_name || ""}${pubDate ? " · 发布于 " + pubDate : ""}${sizeStr}`;
+      if (res.can_auto_update) {
+        btnInstall.classList.remove("hidden");
+        btnInstall.disabled = false;
+        btnInstall.textContent = `一键下载并更新至 v${res.latest_version}`;
+        hint.classList.remove("hidden");
+      } else {
+        btnInstall.classList.add("hidden");
+        hint.classList.add("hidden");
+      }
+    } else {
+      badge.className = "badge ok";
+      badge.textContent = "已是最新";
+      title.textContent = `当前已是最新版本（v${res.current_version}）`;
+      meta.textContent = `上次手动检查：${res.checked_at || "刚刚"}${pubDate ? " · 最新版发布于 " + pubDate : ""}`;
+      btnInstall.classList.add("hidden");
+      hint.classList.add("hidden");
+    }
+
+    if (res.release_notes && res.release_notes.trim()) {
+      notes.textContent = res.release_notes.trim();
+      notes.classList.remove("hidden");
+    } else {
+      notes.classList.add("hidden");
+    }
+  }
+
+  function renderUpdateProgress(prog) {
+    const box = document.getElementById("upd-progress-box");
+    if (!prog || (prog.stage === "idle" && !prog.active && !prog.error)) {
+      box.classList.add("hidden");
+      return;
+    }
+    box.classList.remove("hidden");
+    const pct = prog.total_bytes > 0
+      ? Math.min(100, Math.round((prog.downloaded_bytes / prog.total_bytes) * 100))
+      : (prog.stage === "applying" || prog.stage === "restarting" ? 100 : 0);
+    document.getElementById("upd-prog-pct").textContent = pct + "%";
+    document.getElementById("upd-prog-bar").style.width = pct + "%";
+
+    const stageTitles = {
+      downloading: "正在下载新版本安装包...",
+      verifying: "正在核对 SHA-256 校验值...",
+      applying: "正在原地替换程序...",
+      restarting: "更新完成，正在自动重启...",
+      error: "自动更新失败（可点击上方前往下载页手动覆盖）"
+    };
+    document.getElementById("upd-prog-title").textContent = stageTitles[prog.stage] || "更新进度";
+    const mbInfo = (prog.stage === "downloading" && prog.total_bytes > 0)
+      ? `（${(prog.downloaded_bytes / 1048576).toFixed(1)} / ${(prog.total_bytes / 1048576).toFixed(1)} MB）`
+      : "";
+    document.getElementById("upd-prog-msg").textContent = (prog.error || prog.message || "") + mbInfo;
+  }
+
+  async function refreshUpdateStatus() {
+    try {
+      const res = await fetch("/api/update/status");
+      const data = await res.json();
+      if (data.current_version) {
+        document.getElementById("upd-cur-ver").textContent = "当前 v" + data.current_version;
+      }
+      if (data.progress?.last_check) {
+        renderUpdateCheck(data.progress.last_check);
+      }
+      renderUpdateProgress(data.progress);
+      if (data.progress?.active) {
+        startUpdatePolling();
+      }
+    } catch {}
+  }
+
+  window.checkUpdates = async function() {
+    const btn = document.getElementById("btn-check-update");
+    btn.disabled = true;
+    btn.textContent = "正在检查...";
+    try {
+      const res = await fetch("/api/update/check", { method: "POST" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data?.error?.message || ("HTTP " + res.status));
+      }
+      renderUpdateCheck(data.result);
+      toast(data.result.has_update
+        ? `发现新版本 v${data.result.latest_version}`
+        : `当前已是最新版本 v${data.result.current_version}`);
+    } catch (e) {
+      toast("检查更新失败：" + e.message, true);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "检查更新";
+    }
+  };
+
+  window.openCheckedReleasePage = function() {
+    const url = (lastUpdateCheck && lastUpdateCheck.release_url)
+      ? lastUpdateCheck.release_url
+      : "https://github.com/strange2000/koe-tts-panel/releases";
+    openExternal(url);
+  };
+
+  window.startInstallUpdate = async function() {
+    if (!lastUpdateCheck || !lastUpdateCheck.has_update) return;
+    const btn = document.getElementById("btn-install-update");
+    btn.disabled = true;
+    btn.textContent = "更新中...";
+    try {
+      const res = await fetch("/api/update/install", { method: "POST" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data?.error?.message || "启动自动更新失败");
+      }
+      toast("已开始下载并校验新版本...");
+      startUpdatePolling();
+    } catch (e) {
+      btn.disabled = false;
+      btn.textContent = "一键下载并自动更新";
+      toast(e.message, true);
+    }
+  };
+
+  function startUpdatePolling() {
+    clearInterval(updPollTimer);
+    updPollTimer = setInterval(async () => {
+      try {
+        const res = await fetch("/api/update/status");
+        const data = await res.json();
+        const prog = data.progress;
+        renderUpdateProgress(prog);
+        if (prog.stage === "restarting") {
+          clearInterval(updPollTimer);
+          waitForRestartedServer(lastUpdateCheck?.latest_version || "");
+        } else if (!prog.active && prog.stage === "error") {
+          clearInterval(updPollTimer);
+          const btn = document.getElementById("btn-install-update");
+          if (btn) {
+            btn.disabled = false;
+            btn.textContent = "重试自动更新";
+          }
+          toast(prog.error || "自动更新失败", true);
+        }
+      } catch {
+        // Server likely already exited to complete restart; wait for the new version to come online.
+        clearInterval(updPollTimer);
+        waitForRestartedServer(lastUpdateCheck?.latest_version || "");
+      }
+    }, 400);
+  }
+
+  function waitForRestartedServer(expectedVer) {
+    clearInterval(restartPollTimer);
+    let attempts = 0;
+    restartPollTimer = setInterval(async () => {
+      attempts++;
+      if (attempts > 40) {
+        clearInterval(restartPollTimer);
+        document.getElementById("upd-prog-msg").textContent = "重启超时，请手动重新启动程序或刷新页面。";
+        return;
+      }
+      try {
+        const res = await fetch("/health", { cache: "no-store" });
+        if (!res.ok) return;
+        const h = await res.json();
+        if (!expectedVer || h.version === expectedVer || h.version !== runningVersion) {
+          clearInterval(restartPollTimer);
+          toast(`已成功更新至 v${h.version}，正在刷新面板...`);
+          setTimeout(() => location.reload(), 600);
+        }
+      } catch {}
+    }, 900);
+  }
+
   refreshHealthAndVoices();
   fetch("/api/config").then(r => r.json()).then(d => {
     currentConfig = d.config;
     syncBrandIcon(currentConfig ? currentConfig.app_icon_theme : "auto");
   }).catch(() => syncBrandIcon("auto"));
+
+  if (location.hash === "#update") {
+    history.replaceState(null, "", location.pathname + location.search);
+    openUpdateSection(true);
+  }
 })();
 </script>
 </body>

@@ -27,6 +27,7 @@ enum UserEvent {
     TrayClick,
     MenuAction(String),
     RefreshIcons,
+    QuitApp,
 }
 
 const ID_OPEN_GUI: &str = "open_gui";
@@ -35,6 +36,7 @@ const ID_COPY_OPENAI: &str = "copy_openai";
 const ID_COPY_MIMO: &str = "copy_mimo";
 const ID_RELOAD: &str = "reload";
 const ID_OPEN_DIR: &str = "open_dir";
+const ID_CHECK_UPDATE: &str = "check_update";
 const ID_OPEN_LOG: &str = "open_log";
 const ID_QUIT: &str = "quit";
 
@@ -79,6 +81,12 @@ pub fn run_desktop_shell(
         let _ = proxy_cfg.send_event(UserEvent::RefreshIcons);
     }));
 
+    // Graceful shutdown hook (used by in-place self-updater before respawning new version).
+    let proxy_quit = event_loop.create_proxy();
+    state.set_shutdown_hook(Arc::new(move || {
+        let _ = proxy_quit.send_event(UserEvent::QuitApp);
+    }));
+
     // Lightweight OS theme watcher: updates adaptive monochrome & auto color icons within 2s of OS theme switch.
     let proxy_theme = event_loop.create_proxy();
     std::thread::spawn(move || {
@@ -120,6 +128,7 @@ pub fn run_desktop_shell(
 
     let item_reload = MenuItem::with_id(ID_RELOAD, "重新加载音色与词典", true, None);
     let item_open_dir = MenuItem::with_id(ID_OPEN_DIR, "打开数据目录", true, None);
+    let item_check_update = MenuItem::with_id(ID_CHECK_UPDATE, "检查更新...", true, None);
     let item_open_log = MenuItem::with_id(ID_OPEN_LOG, "查看日志", true, None);
     let item_quit = MenuItem::with_id(ID_QUIT, "退出 Koe TTS Panel", true, None);
 
@@ -133,6 +142,7 @@ pub fn run_desktop_shell(
         &PredefinedMenuItem::separator(),
         &item_reload,
         &item_open_dir,
+        &item_check_update,
         &item_open_log,
         &PredefinedMenuItem::separator(),
         &item_quit,
@@ -199,6 +209,10 @@ pub fn run_desktop_shell(
             } => {
                 // Drop both WebView and Window so OS WebView memory is returned immediately.
                 active_panel = None;
+            }
+            Event::UserEvent(UserEvent::QuitApp) => {
+                active_panel = None;
+                *control_flow = ControlFlow::Exit;
             }
             Event::UserEvent(UserEvent::RefreshIcons) => {
                 let cfg = config_arc.blocking_read().clone();
@@ -277,6 +291,38 @@ pub fn run_desktop_shell(
                 ID_OPEN_DIR => {
                     let _ = paths.ensure_dirs();
                     let _ = open::that(&paths.root);
+                }
+                ID_CHECK_UPDATE => {
+                    if let Some((ref win, ref wv)) = active_panel {
+                        win.set_visible(true);
+                        win.set_focus();
+                        let _ = wv.evaluate_script(
+                            "window.openUpdateSection && window.openUpdateSection(true);",
+                        );
+                    } else {
+                        let app_theme = config_arc.blocking_read().app_icon_theme.clone();
+                        let update_panel_url = format!("{panel_url}#update");
+                        let update_browser_url = format!("{browser_url}#update");
+                        #[cfg(target_os = "windows")]
+                        {
+                            active_panel = open_or_fallback(
+                                target,
+                                &update_panel_url,
+                                &update_browser_url,
+                                &app_theme,
+                                &mut web_context,
+                            );
+                        }
+                        #[cfg(target_os = "macos")]
+                        {
+                            active_panel = open_or_fallback(
+                                target,
+                                &update_panel_url,
+                                &update_browser_url,
+                                &app_theme,
+                            );
+                        }
+                    }
                 }
                 ID_OPEN_LOG => {
                     if paths.log_file.exists() {

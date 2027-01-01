@@ -11,6 +11,7 @@ mod icons;
 mod paths;
 mod registry;
 mod server;
+mod updater;
 mod wav;
 
 use std::fs::OpenOptions;
@@ -120,6 +121,7 @@ fn main() {
     attach_parent_console_if_cli();
 
     let cli = Cli::parse();
+    updater::cleanup_old_binary_on_startup();
     let paths = AppPaths::resolve(cli.data_dir.as_deref());
     let _ = paths.ensure_dirs();
     let _ = LOG_PATH.set(paths.log_file.clone());
@@ -216,7 +218,8 @@ fn run_server(
 ) {
     let rt = tokio::runtime::Runtime::new().expect("tokio runtime");
     let bind_addr = cfg.bind_addr();
-    let listener = match rt.block_on(tokio::net::TcpListener::bind(&bind_addr)) {
+    let wait_after_update = std::env::var_os("KOE_WAIT_AFTER_UPDATE").is_some();
+    let listener = match rt.block_on(bind_with_update_retry(&bind_addr, wait_after_update)) {
         Ok(l) => l,
         Err(e) => {
             log_line(&format!("Failed to bind {bind_addr}: {e}"));
@@ -230,7 +233,7 @@ fn run_server(
     let base_url = format!("http://{actual_addr}");
 
     let any_ready = inspect_engine_statuses(&paths).iter().any(|s| s.ready);
-    let open_immediately = !no_window && (cfg.open_on_start || !any_ready);
+    let open_immediately = !no_window && (cfg.open_on_start || !any_ready || wait_after_update);
 
     let state = AppState::new(paths.clone(), cfg, actual_addr.clone());
     let router = build_router(state.clone());
@@ -264,10 +267,16 @@ fn run_server(
         let _ = open::that(&base_url);
     }
 
+    let shutdown_notify = std::sync::Arc::new(tokio::sync::Notify::new());
+    let notify_hook = std::sync::Arc::clone(&shutdown_notify);
+    state.set_shutdown_hook(std::sync::Arc::new(move || {
+        notify_hook.notify_one();
+    }));
+
     rt.block_on(async move {
         println!("Panel & API ready at {base_url}");
         if let Err(e) = axum::serve(listener, router)
-            .with_graceful_shutdown(shutdown_signal())
+            .with_graceful_shutdown(shutdown_signal(shutdown_notify))
             .await
         {
             log_line(&format!("HTTP server error: {e}"));
@@ -275,7 +284,30 @@ fn run_server(
     });
 }
 
-async fn shutdown_signal() {
-    let _ = tokio::signal::ctrl_c().await;
+async fn bind_with_update_retry(
+    bind_addr: &str,
+    wait_after_update: bool,
+) -> std::io::Result<tokio::net::TcpListener> {
+    let attempts = if wait_after_update { 24 } else { 1 };
+    let mut last_err = None;
+    for attempt in 0..attempts {
+        match tokio::net::TcpListener::bind(bind_addr).await {
+            Ok(l) => return Ok(l),
+            Err(e) => {
+                last_err = Some(e);
+                if attempt + 1 < attempts {
+                    tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+                }
+            }
+        }
+    }
+    Err(last_err.unwrap())
+}
+
+async fn shutdown_signal(notify: std::sync::Arc<tokio::sync::Notify>) {
+    tokio::select! {
+        _ = tokio::signal::ctrl_c() => {}
+        _ = notify.notified() => {}
+    }
     log_line("Shutting down Koe TTS Panel...");
 }

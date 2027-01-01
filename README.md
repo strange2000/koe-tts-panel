@@ -13,7 +13,7 @@
 
 <p align="center">
   <a href="LICENSE"><img alt="License Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-3fb950?style=flat-square"></a>
-  <a href="https://github.com/strange2000/koe-tts-panel/releases"><img alt="Version 0.1.3" src="https://img.shields.io/badge/version-0.1.3-d29922?style=flat-square"></a>
+  <a href="https://github.com/strange2000/koe-tts-panel/releases"><img alt="Version 0.1.4" src="https://img.shields.io/badge/version-0.1.4-d29922?style=flat-square"></a>
   <img alt="Pure Rust" src="https://img.shields.io/badge/pure-Rust-f97316?style=flat-square">
   <img alt="Languages ZH EN JA" src="https://img.shields.io/badge/languages-ZH%20%C2%B7%20EN%20%C2%B7%20JA-2f81f7?style=flat-square">
   <img alt="API OpenAI + MiMo" src="https://img.shields.io/badge/API-OpenAI%20%2B%20MiMo-8b5cf6?style=flat-square">
@@ -24,7 +24,7 @@
 
 双击即用：不需要命令行、不需要显卡、不需要把文本发给任何云端——既可以直接当**本地离线配音软件**试听导出 `.wav`，也可以静默驻留在托盘/菜单栏，通过 **OpenAI TTS** 与 **MiMo TTS** 双协议给 DSH、Pot、Bob、Cherry Studio、SillyTavern、Open WebUI 等软件供电。
 
-> 🔒 **100% 本地离线，零凭证、零外传。** 除首次点击下载开源模型外全程断网可用，你的朗读文本绝不会离开本机。代码、模型与音色全部采用 **Apache-2.0** 协议，个人与商业项目均可免费使用。
+> 🔒 **100% 本地离线，零凭证、零外传、零后台静默联网。** 除您主动点击下载模型或手动点击「检查更新」外，本软件**绝不在启动或后台偷偷发任何网络请求**，您的朗读文本永远不会离开本机。代码、模型与音色全部采用 **Apache-2.0** 协议，个人与商业项目均可免费使用。
 
 📄 **全量中英双语。** `README.md`（中文）与 `README.en.md`（英文）逐节对译，顶部与底部均可一键切换。
 
@@ -58,6 +58,7 @@
 * 🔀 **智能语种路由 & 断连秒停**：自动识别日文假名走 `chibi-tts`，中文/英文/中英混排走 `mili-tts`；流式播报时如果客户端按下 `Esc` 打断，服务端立刻取消后续句子合成，不浪费 CPU。
 * 🧩 **126 KB 音色自动发现**：往 `models/mili/` 里放入新的 `.film.gguf` 音色文件，在面板或托盘点一下「重新加载」即可直接上线，无需重编译。
 * 📁 **纯绿色便携，双系统共享友好**：默认以程序所在目录（macOS 下为 `.app` 所在父目录）为数据根目录，绝不往 `C:\Users` 或注册表写垃圾；Windows 与 macOS 双系统可把成品放进共享盘同一目录，共用同一份 ~19 MB 模型、词典和 `config.toml`。
+* 🔄 **零后台联网 · 手动一键原地更新**：坚持纯离线隐私，绝不静默弹窗或后台偷跑更新检查；需要升级时在面板或托盘点一下「检查更新」，支持自动核对 `SHA256SUMS.txt` 并一键原地热更新重启（保留全部模型、词典与配置），同时提供一键直达 GitHub Releases 下载页手动覆盖。
 
 ---
 

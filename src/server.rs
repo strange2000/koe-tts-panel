@@ -23,6 +23,10 @@ use crate::registry::{
     DownloadProgress, SharedDownloadProgress, delete_engine_models, download_models,
     inspect_engine_statuses,
 };
+use crate::updater::{
+    RELEASES_PAGE_URL, SharedUpdateProgress, UpdateProgress, check_for_updates,
+    download_and_install_update, expected_asset_name,
+};
 use crate::wav::{SAMPLE_RATE, encode_wav_from_f32, f32_to_pcm16_le};
 
 const INDEX_HTML: &str = include_str!("ui/index.html");
@@ -33,8 +37,10 @@ pub struct AppState {
     pub config: Arc<RwLock<AppConfig>>,
     pub engines: Arc<EngineManager>,
     pub download: SharedDownloadProgress,
+    pub update: SharedUpdateProgress,
     pub bound_addr: String,
     pub on_config_changed: Arc<std::sync::RwLock<Option<Arc<dyn Fn() + Send + Sync>>>>,
+    pub on_shutdown_requested: Arc<std::sync::RwLock<Option<Arc<dyn Fn() + Send + Sync>>>>,
 }
 
 impl AppState {
@@ -45,8 +51,10 @@ impl AppState {
             config: Arc::new(RwLock::new(config)),
             engines,
             download: Arc::new(RwLock::new(DownloadProgress::default())),
+            update: Arc::new(RwLock::new(UpdateProgress::default())),
             bound_addr,
             on_config_changed: Arc::new(std::sync::RwLock::new(None)),
+            on_shutdown_requested: Arc::new(std::sync::RwLock::new(None)),
         }
     }
 
@@ -56,8 +64,22 @@ impl AppState {
         }
     }
 
+    pub fn set_shutdown_hook(&self, hook: Arc<dyn Fn() + Send + Sync>) {
+        if let Ok(mut guard) = self.on_shutdown_requested.write() {
+            *guard = Some(hook);
+        }
+    }
+
     fn notify_config_changed(&self) {
         if let Ok(guard) = self.on_config_changed.read() {
+            if let Some(ref hook) = *guard {
+                hook();
+            }
+        }
+    }
+
+    pub fn request_shutdown(&self) {
+        if let Ok(guard) = self.on_shutdown_requested.read() {
             if let Some(ref hook) = *guard {
                 hook();
             }
@@ -89,6 +111,9 @@ pub fn build_router(state: AppState) -> Router {
         .route("/api/synthesize", post(panel_synthesize))
         .route("/api/open-data-dir", post(open_data_dir))
         .route("/api/open-url", post(open_external_url))
+        .route("/api/update/status", get(get_update_status))
+        .route("/api/update/check", post(trigger_update_check))
+        .route("/api/update/install", post(trigger_update_install))
         .layer(cors)
         .with_state(state)
 }
@@ -657,6 +682,52 @@ async fn open_external_url(Json(req): Json<OpenUrlRequest>) -> Response {
         Ok(_) => Json(serde_json::json!({ "ok": true })).into_response(),
         Err(e) => json_error(StatusCode::INTERNAL_SERVER_ERROR, &format!("failed to open URL: {e}")),
     }
+}
+
+async fn get_update_status(State(state): State<AppState>) -> impl IntoResponse {
+    let progress = state.update.read().await.clone();
+    Json(serde_json::json!({
+        "current_version": env!("CARGO_PKG_VERSION"),
+        "expected_asset": expected_asset_name(),
+        "releases_url": RELEASES_PAGE_URL,
+        "progress": progress,
+    }))
+}
+
+async fn trigger_update_check(State(state): State<AppState>) -> Response {
+    match check_for_updates(&state.update).await {
+        Ok(res) => Json(serde_json::json!({
+            "ok": true,
+            "result": res,
+        }))
+        .into_response(),
+        Err(e) => json_error(StatusCode::BAD_GATEWAY, &e),
+    }
+}
+
+async fn trigger_update_install(State(state): State<AppState>) -> Response {
+    {
+        let prog = state.update.read().await;
+        if prog.active || prog.stage == "restarting" {
+            return json_error(StatusCode::CONFLICT, "已有更新任务正在进行中");
+        }
+    }
+
+    let progress = Arc::clone(&state.update);
+    let state_for_exit = state.clone();
+    let on_exit: Arc<dyn Fn() + Send + Sync> = Arc::new(move || {
+        state_for_exit.request_shutdown();
+    });
+
+    tokio::spawn(async move {
+        let _ = download_and_install_update(progress, on_exit).await;
+    });
+
+    Json(serde_json::json!({
+        "ok": true,
+        "started": true
+    }))
+    .into_response()
 }
 
 #[derive(Serialize)]
