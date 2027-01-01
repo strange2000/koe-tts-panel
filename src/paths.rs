@@ -85,20 +85,14 @@ fn default_portable_root() -> PathBuf {
 
     // Detect macOS `.app/Contents/MacOS/<bin>` layout and step up to the `.app`'s parent folder.
     #[cfg(target_os = "macos")]
+    if exe_dir.file_name().and_then(|n| n.to_str()) == Some("MacOS")
+        && let Some(contents_dir) = exe_dir.parent()
+        && contents_dir.file_name().and_then(|n| n.to_str()) == Some("Contents")
+        && let Some(app_bundle) = contents_dir.parent()
+        && app_bundle.extension().and_then(|e| e.to_str()) == Some("app")
+        && let Some(bundle_parent) = app_bundle.parent()
     {
-        if exe_dir.file_name().and_then(|n| n.to_str()) == Some("MacOS") {
-            if let Some(contents_dir) = exe_dir.parent() {
-                if contents_dir.file_name().and_then(|n| n.to_str()) == Some("Contents") {
-                    if let Some(app_bundle) = contents_dir.parent() {
-                        if app_bundle.extension().and_then(|e| e.to_str()) == Some("app") {
-                            if let Some(bundle_parent) = app_bundle.parent() {
-                                return bundle_parent.to_path_buf();
-                            }
-                        }
-                    }
-                }
-            }
-        }
+        return bundle_parent.to_path_buf();
     }
 
     exe_dir.to_path_buf()

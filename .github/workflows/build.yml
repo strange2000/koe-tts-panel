@@ -70,8 +70,8 @@ jobs:
       - name: Build release binary
         run: cargo build --release --target ${{ matrix.target }} ${{ matrix.features }}
 
-      - name: Upload Cargo.lock (when not yet committed)
-        if: matrix.label == 'linux-x64-headless' && hashFiles('Cargo.lock') == ''
+      - name: Upload Cargo.lock
+        if: matrix.label == 'linux-x64-headless'
         uses: actions/upload-artifact@v4
         with:
           name: cargo-lock
