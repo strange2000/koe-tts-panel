@@ -978,53 +978,6 @@
           </div>
         </div>
 
-        <div class="card" id="update-card">
-          <div class="card-title">
-            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-              <span>软件更新</span>
-              <span class="badge" id="upd-cur-ver">v0.1.7</span>
-              <span class="badge" id="upd-status-badge" style="display:none;"></span>
-            </div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <button class="btn btn-sm" onclick="openExternal('https://github.com/strange2000/koe-tts-panel/releases')">前往下载页 ↗</button>
-              <button class="btn btn-primary btn-sm" id="btn-check-update" onclick="checkUpdates()">检查更新</button>
-            </div>
-          </div>
-
-          <div class="privacy-note">
-            <span>🔒</span>
-            <div>
-              <strong>纯离线隐私承诺（零后台静默联网）</strong>：本软件<strong>绝不会在启动时或后台自动联网</strong>检查更新，也不会上报任何统计信息。需要获取新版本时，请手动点击右上角「检查更新」，或随时点击「前往下载页」。
-            </div>
-          </div>
-
-          <div class="update-box hidden" id="upd-result-box">
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
-              <div>
-                <div class="row-label" id="upd-result-title">-</div>
-                <div class="row-hint" id="upd-result-meta">-</div>
-              </div>
-              <div style="display:flex;gap:8px;flex-wrap:wrap;" id="upd-actions">
-                <button class="btn btn-sm" id="btn-upd-release-page" onclick="openCheckedReleasePage()">前往该版本下载页 ↗</button>
-                <button class="btn btn-primary btn-sm hidden" id="btn-install-update" onclick="startInstallUpdate()">一键下载并自动更新</button>
-              </div>
-            </div>
-            <div class="row-hint hidden" id="upd-preserve-hint" style="margin-top:8px;">
-              将自动核对 <code>SHA256SUMS.txt</code> 并原地替换程序，已下载的 <code>models/</code>、<code>dicts/</code> 与 <code>config.toml</code> 将完整保留。
-            </div>
-            <pre class="release-notes hidden" id="upd-release-notes"></pre>
-          </div>
-
-          <div class="update-box hidden" id="upd-progress-box">
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
-              <span class="row-label" id="upd-prog-title">正在下载更新...</span>
-              <span class="stats-text" id="upd-prog-pct">0%</span>
-            </div>
-            <div class="row-hint" id="upd-prog-msg" style="margin-top:4px;">准备中...</div>
-            <div class="progress-wrap"><div class="progress-fill" id="upd-prog-bar"></div></div>
-          </div>
-        </div>
-
         <div class="group-card">
           <div class="group-row">
             <div>
@@ -1095,7 +1048,7 @@
           <div class="card-title">
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
               <span>软件更新</span>
-              <span class="badge" id="upd-cur-ver">v0.1.7</span>
+              <span class="badge" id="upd-cur-ver">v0.1.8</span>
               <span class="badge" id="upd-status-badge" style="display:none;"></span>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
