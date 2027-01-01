@@ -1,89 +1,202 @@
-# Koe TTS Panel
+# 🎙️ Koe TTS Panel
 
-[English](./README.en.md) · **简体中文**
+<p align="center">
+  <img src="assets/banner.svg" alt="Koe TTS Panel：纯 Rust 单文件离线多语种语音面板与本地 TTS 服务" width="100%">
+</p>
 
-一个**纯 Rust 单文件、免装 Python/Docker、纯 CPU 极速离线运行**的多语种（中 / 英 / 日）桌面语音面板与本地 TTS 服务端。
+<p align="center">
+  <b>🌐 语言 / Language</b><br>
+  <a href="README.md"><img alt="简体中文（当前）" src="https://img.shields.io/badge/%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87-%E5%BD%93%E5%89%8D-3fb950?style=for-the-badge&amp;logo=googletranslate&amp;logoColor=white" height="28"></a>
+  <a href="README.en.md"><img alt="Switch to English" src="https://img.shields.io/badge/English-Switch%20Language-2f81f7?style=for-the-badge&amp;logo=googletranslate&amp;logoColor=white" height="28"></a><br>
+  <sub>当前：简体中文　·　<a href="README.en.md">Switch to English →</a></sub>
+</p>
 
-* **开箱即用**：Windows 任务栏托盘（无黑框）+ WinUI 3 风格原生窗口；macOS 顶部菜单栏（无 Dock 图标）+ Apple HIG 风格原生窗口；浏览器访问 `http://127.0.0.1:18765/` 提供简洁现代的通用 Web 配音台。
-* **极轻低占**：关闭主窗口缩回托盘时自动销毁 WebView，后台静默常驻约 **80 MB 内存、0% CPU**；全套中/英/日开源模型仅约 **19 MB**，单核 CPU 合成速度可达 **17–30× 实时**。
-* **纯绿色便携**：零注册表、不碰 `C:\Users`，默认以程序所在目录（macOS 下为 `.app` 所在父目录）为数据目录，Windows + macOS 双系统共享盘可直接共用同一份 `models/`、`config.toml`、`dicts/`；也支持 `--data-dir` 任意自定义路径。
-* **双协议通吃主流客户端**：
-  * **OpenAI TTS 协议**（`POST /v1/audio/speech`）：直接接入 **Cherry Studio、SillyTavern、Open WebUI、LobeChat、Home Assistant、沉浸式翻译** 等；
-  * **MiMo TTS 协议**（`POST /v1/chat/completions`，含 `stream: true` 逐句 SSE 24 kHz PCM 流式输出与断连自动取消）：直接接入 **DSH (`dsh-mimo-speak`)、Pot (`pot-mimo-tts`)、Bob (`bob-mimo-tts`)**。
-* **完全开源可商用**：代码与默认模型（`mili-tts`、`chibi-tts`）全部采用 **Apache-2.0** 协议。
+<p align="center">
+  <a href="LICENSE"><img alt="License Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-3fb950?style=flat-square"></a>
+  <a href="https://github.com/strange2000/koe-tts-panel/releases"><img alt="Version 0.1.0" src="https://img.shields.io/badge/version-0.1.0-d29922?style=flat-square"></a>
+  <img alt="Pure Rust" src="https://img.shields.io/badge/pure-Rust-f97316?style=flat-square">
+  <img alt="Languages ZH EN JA" src="https://img.shields.io/badge/languages-ZH%20%C2%B7%20EN%20%C2%B7%20JA-2f81f7?style=flat-square">
+  <img alt="API OpenAI + MiMo" src="https://img.shields.io/badge/API-OpenAI%20%2B%20MiMo-8b5cf6?style=flat-square">
+  <img alt="Platforms Windows macOS Linux" src="https://img.shields.io/badge/platform-Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-8b949e?style=flat-square">
+</p>
 
----
+**一个纯 Rust 单文件、免装 Python/Docker、纯 CPU 极速离线运行的多语种（中 / 英 / 日）桌面语音面板与本地 TTS 服务端。**
 
-## 快速上手（零命令行）
+双击即用：不需要命令行、不需要显卡、不需要把文本发给任何云端——既可以直接当**本地离线配音软件**试听导出 `.wav`，也可以静默驻留在托盘/菜单栏，通过 **OpenAI TTS** 与 **MiMo TTS** 双协议给 DSH、Pot、Bob、Cherry Studio、SillyTavern、Open WebUI 等软件供电。
 
-1. 前往 [Releases](https://github.com/strange2000/koe-tts-panel/releases) 下载对应平台压缩包并解压到**任意目录**（Windows 可放任意盘符或共享盘）：
-   * Windows x64：`koe-tts-panel-windows-x64.zip`（解压双击 `koe-tts-panel.exe`）
-   * macOS Intel：`koe-tts-panel-macos-x64-intel.zip`（解压得 `KoeTTSPanel.app`）
-   * macOS Apple Silicon：`koe-tts-panel-macos-arm64.zip`（解压得 `KoeTTSPanel.app`）
-   * Linux x64（无头版）：`koe-tts-panel-linux-x64-headless.tar.gz`
-2. **macOS 首次放行**（因未使用付费开发者证书，去掉浏览器下载隔离属性即可）：
-   ```bash
-   xattr -dr com.apple.quarantine KoeTTSPanel.app
-   ```
-3. 双击运行后，自动弹出主面板（并在托盘/菜单栏驻留图标）：
-   * 在 **「模型管理」** 点击 **「一键下载全部」**（国内用户可切换 `hf-mirror.com` 镜像，内置 SHA-256 校验，缺啥补啥）；
-   * 下载完成后即可在 **「配音台」** 离线试听、导出 `.wav`，或在 **「发音词典」** 在线编辑中/英/日自定义读音。
+> 🔒 **100% 本地离线，零凭证、零外传。** 除首次点击下载开源模型外全程断网可用，你的朗读文本绝不会离开本机。代码、模型与音色全部采用 **Apache-2.0** 协议，个人与商业项目均可免费使用。
 
-> 如果在精简版 Windows 上未安装 Edge WebView2，程序会自动优雅降级为用系统默认浏览器打开 `http://127.0.0.1:18765/`，绝不闪退。
+📄 **全量中英双语。** `README.md`（中文）与 `README.en.md`（英文）逐节对译，顶部与底部均可一键切换。
 
 ---
 
-## 接入第三方客户端
+## 📦 它是什么
 
-程序启动后默认监听 `http://127.0.0.1:18765`：
+| 项目 | 说明 |
+|---|---|
+| 形态 | 纯 Rust 单文件便携应用（Windows `.exe` ~11 MB / macOS `.app` / Linux 无头二进制） |
+| 内置引擎 | **`mili-tts` v0.3**（中文 + 英文，5.1 MB 底座 + 126 KB/音色）+ **`chibi-tts`**（日语，按需懒加载） |
+| 桌面界面 | Windows **WinUI 3** 风格原生窗口 + 任务栏托盘（无黑框）；macOS **Apple HIG** 风格原生窗口 + 顶部菜单栏（无 Dock 图标）；浏览器访问提供**简洁现代通用 Web 界面** |
+| 后台占用 | 关窗即销毁 WebView，静默常驻约 **80 MB 内存、0% CPU**；纯 CPU 合成 **17–30× 实时**（24 kHz 单声道） |
+| 兼容协议 | **OpenAI TTS**（`/v1/audio/speech`）+ **MiMo TTS**（`/v1/chat/completions`，支持非流式 WAV 与 `stream: true` 逐句 SSE PCM 流式播报） |
+| 开源协议 | Apache-2.0（代码与默认模型均可商用） |
 
-| 客户端 | 接入方式 |
-| :--- | :--- |
-| **DSH (`dsh-mimo-speak`)** | 在「设置 → 语音合成」把**接口地址**改为 `http://127.0.0.1:18765/v1`（点「重置」随时切回小米官方） |
-| **Pot (`pot-mimo-tts`)** | 插件设置里把 Endpoint 改为 `http://127.0.0.1:18765/v1/chat/completions`，API Key 随便填非空字符 |
-| **Cherry Studio / SillyTavern / Open WebUI / LobeChat / Home Assistant** | 选择 OpenAI TTS，Base URL 填 `http://127.0.0.1:18765/v1`，Model 填 `tts-1` 或 `koe-auto`，Key 填 `local` |
+| 姊妹项目 | 用途 | 链接 |
+|---|---|---|
+| **bob-mimo-tts** | macOS Bob 插件（MiMo TTS 协议） | <https://github.com/strange2000/bob-mimo-tts> |
+| **pot-mimo-tts** | Windows Pot 插件（MiMo TTS 协议） | <https://github.com/strange2000/pot-mimo-tts> |
+| **dsh-tight-sidebar** | DeepSeek Harness 紧凑侧边栏皮肤 | <https://github.com/strange2000/dsh-tight-sidebar> |
+| **koe-tts-panel** | 本地离线多语种语音面板 & OpenAI/MiMo 服务 | 本仓库 |
 
 ---
 
-## 命令行模式（CLI）
+## ✨ 核心特性
+
+* 🖥️ **三端原生质感，零 Electron 臃肿**：基于 Rust 原生 `tao + tray-icon + wry`，复用系统自带 WebView2 / WKWebView，无黑框、无 Dock 占用，关窗即释放窗口内存；Windows 精简系统若缺 WebView2，**自动优雅降级至默认浏览器**，永不闪退。
+* 🌐 **全配置图形化**：配音试听与 WAV 导出、模型一键下载与 SHA-256 校验（支持 `hf-mirror.com` 国内镜像）、中/英/日三语自定义发音词典（原子校验热生效）、音色映射与端口设置，全部在面板内点点鼠标完成。
+* 🔀 **智能语种路由 & 断连秒停**：自动识别日文假名走 `chibi-tts`，中文/英文/中英混排走 `mili-tts`；流式播报时如果客户端按下 `Esc` 打断，服务端立刻取消后续句子合成，不浪费 CPU。
+* 🧩 **126 KB 音色自动发现**：往 `models/mili/` 里放入新的 `.film.gguf` 音色文件，在面板或托盘点一下「重新加载」即可直接上线，无需重编译。
+* 📁 **纯绿色便携，双系统共享友好**：默认以程序所在目录（macOS 下为 `.app` 所在父目录）为数据根目录，绝不往 `C:\Users` 或注册表写垃圾；Windows 与 macOS 双系统可把成品放进共享盘同一目录，共用同一份 ~19 MB 模型、词典和 `config.toml`。
+
+---
+
+## 📖 怎么用（零命令行）
+
+### 1. 下载对应平台成品
+
+前往 [Releases](https://github.com/strange2000/koe-tts-panel/releases) 下载并解压到**任意目录**（Windows 支持任意盘符及中文路径）：
+
+| 平台 | 文件名 | 大小 | 说明 |
+|---|---|---:|---|
+| 🪟 **Windows x64** | `koe-tts-panel-windows-x64.zip` | ~6.5 MB | 解压双击 `koe-tts-panel.exe` |
+| 🍎 **macOS Intel (`x86_64`)** | `koe-tts-panel-macos-x64-intel.zip` | ~6.4 MB | 解压得 `KoeTTSPanel.app` |
+| 🍎 **macOS Apple Silicon (`arm64`)** | `koe-tts-panel-macos-arm64.zip` | ~6.2 MB | 解压得 `KoeTTSPanel.app` |
+| 🐧 **Linux x64（无头版）** | `koe-tts-panel-linux-x64-headless.tar.gz` | ~6.1 MB | 零 GTK 依赖，浏览器打开面板 |
+
+### 2. 首次启动放行（无需任何付费证书）
+
+* **Windows**：双击 `koe-tts-panel.exe`，首次若弹出 SmartScreen 提示，点「更多信息 → 仍要运行」即可。
+* **macOS**：因未购买付费开发者证书，下载解压后在终端去掉一次浏览器隔离标记即可双击打开：
+  ```bash
+  xattr -dr com.apple.quarantine KoeTTSPanel.app
+  ```
+
+### 3. 一键下载模型并试听
+
+1. 启动后主窗口会自动打开（同时在任务栏右侧 / 顶部菜单栏驻留图标）；
+2. 切到 **「模型管理」**，按需选择 Hugging Face 官方或 **国内镜像 (`hf-mirror.com`)**，点击 **「一键下载全部」**（全套中/英/日约 **19 MB**，内置 SHA-256 校验）；
+3. 切回 **「配音台」**，选音色、调语速，点击 **「合成并试听」** 或 **「导出 WAV」**，以后彻底断网也能用！
+
+---
+
+## 🔌 接入主流客户端
+
+服务默认监听 `http://127.0.0.1:18765`（端口可在面板「设置」页修改）：
+
+| 客户端 | 协议 | 怎么填 |
+|---|---|---|
+| 🤖 **DSH (`dsh-mimo-speak`)** | MiMo（流式 SSE PCM + `Esc` 秒断） | 「设置 → 语音合成」→ **接口地址** 改为 `http://127.0.0.1:18765/v1`（点「重置」随时切回官方云端） |
+| 🪟 **Pot (`pot-mimo-tts`)** | MiMo（非流式 WAV） | 插件设置 **API 地址** 改为 `http://127.0.0.1:18765/v1/chat/completions`，Key 填任意非空字符如 `local` |
+| 🍎 **Bob (`bob-mimo-tts`)** | MiMo（非流式 WAV） | 将兼容端点指向 `http://127.0.0.1:18765/v1/chat/completions` |
+| 💬 **Cherry Studio / SillyTavern / Open WebUI / LobeChat / Home Assistant** | OpenAI TTS | 选 OpenAI TTS → Base URL 填 `http://127.0.0.1:18765/v1`，Model 填 `tts-1` 或 `koe-auto`，Key 填 `local` |
+
+---
+
+## 🗺️ 架构与生态地图
+
+<p align="center">
+  <img src="assets/architecture.svg" alt="Koe TTS Panel 架构图" width="100%">
+</p>
+
+### 便携目录结构（支持 Windows + macOS 双系统共享盘）
+
+```text
+任意目录（如 D:\Tools\koe-tts\ 或双系统 exFAT 共享盘）/
+├── koe-tts-panel.exe       ← Windows 主程序（升级直接覆盖此文件）
+├── KoeTTSPanel.app         ← macOS 主程序（升级直接覆盖此目录）
+├── config.toml             ← 端口、启动行为与外部音色映射（网页实时可改）
+├── dicts/                  ← 三语自定义发音词典（zh_user_dict.tsv / en_user_dict.tsv / ja_words.tsv）
+├── models/
+│   ├── mili/               ← mili-tts 底座 + 自动扫描的 *.film.gguf（126 KB/音色）+ mili-yomi-zh
+│   └── chibi/              ← chibi-tts 日语模型 + chibi-yomi + words.tsv（懒加载）
+└── koe-tts-panel.log       ← 运行日志
+```
+
+---
+
+## 💻 命令行模式（CLI）
+
+除了双击图形化使用，也完整支持脚本与自动化调用（Windows 下传参数时自动附着当前终端输出）：
 
 ```bash
-# 查看便携目录与模型状态
+# 查看便携目录路径与模型就绪状态
 koe-tts-panel status
 
-# 一键下载并校验全部模型（支持 --mirror https://hf-mirror.com）
+# 命令行下载并校验模型（可指定 all / mili / chibi 与国内镜像）
 koe-tts-panel download all --mirror https://hf-mirror.com
 
-# 一行命令直接把文字合成为本地 24 kHz WAV
-koe-tts-panel speak "你好，欢迎使用离线语音面板！" -o hello.wav
+# 一行命令直接把文字合成为 24 kHz WAV
+koe-tts-panel speak "你好，欢迎使用 Koe TTS Panel！" -o hello.wav
+koe-tts-panel speak "こんにちは、ローカル音声合成のテストです。" --voice mio -o ja.wav
 
-# 指定自定义数据目录并以后台无头模式启动
+# 指定自定义数据目录并以后台无头模式运行
 koe-tts-panel --data-dir "D:\MyTTSData" serve --headless --port 18765
 ```
 
 ---
 
-## 便携目录结构（支持 Windows + macOS 双系统共享）
+## 🎛️ 接口速查
 
-```text
-任意目录/
-├── koe-tts-panel.exe       # Windows 主程序（升级直接覆盖此文件）
-├── KoeTTSPanel.app         # macOS 主程序（升级直接覆盖此目录）
-├── config.toml             # 端口、启动行为与音色映射（全网页可改）
-├── dicts/                  # 自定义发音词典（zh_user_dict.tsv / en_user_dict.tsv / ja_words.tsv）
-├── models/
-│   ├── mili/               # mili-tts 底座 + 可自动扫描的 *.film.gguf（126 KB/音色）+ mili-yomi-zh
-│   └── chibi/              # chibi-tts 日语模型 + chibi-yomi + words.tsv（用到日语才懒加载）
-└── koe-tts-panel.log       # 运行日志
-```
+| 端点 | 方法 | 说明 |
+|---|---|---|
+| `/` | `GET` | 内置控制面板（支持 `?ui=macos` / `?ui=winui` / 默认通用 Web） |
+| `/v1/audio/speech` | `POST` | OpenAI TTS 兼容接口（支持 `wav` / `pcm`、`speed`、内置 `alloy`/`nova` 等映射） |
+| `/v1/chat/completions` | `POST` | MiMo TTS 兼容接口（非流式 Base64 WAV + `stream: true` 逐句 SSE 24 kHz PCM） |
+| `/v1/models` | `GET` | 标准模型列表 |
+| `/v1/voices` | `GET` | 已加载音色列表与别名映射 |
+| `/health` | `GET` | 服务状态、数据目录、引擎加载与模型下载进度 |
 
 ---
 
-## Roadmap
+## 🧭 排障
 
-* [x] **v0.1**：`mili-tts`（中英双语 + 126 KB 音色自动扫描 + 运行时词典）+ `chibi-tts`（日语懒加载 + 重音词典）、OpenAI & MiMo（含流式 SSE PCM）双协议、Windows WinUI 3 / macOS Apple HIG / Web 三套界面、托盘/菜单栏、四平台免签名云端构建
-* [ ] **v0.2**：MP3/Opus 导出、MCP Server 子命令（`koe-tts-panel mcp`）、SRT 字幕批量配音、`luroufan-tts`（台湾国语）及 ONNX 可选引擎扩展（KittenTTS / Piper / Kokoro）
+### 🩺 症状：精简版 Windows 上双击没弹出独立窗口，而是打开了浏览器
+* 🔍 **判据**：系统未安装 Edge WebView2 Runtime（常见于深度精简版 Win10 / LTSC）。
+* 🛠️ **最小修法**：这是**内置自动降级保护**，浏览器里看到的界面和功能完全一致，可以直接正常用；若想要独立窗口，安装微软官方 Evergreen WebView2 Runtime 即可。
 
-## 致谢与许可
+### 🩺 症状：点击「一键下载全部」很慢或超时
+* 🔍 **判据**：当前网络直连 `huggingface.co` 不畅。
+* 🛠️ **最小修法**：在「模型管理」页面把下载源切为 **国内镜像 (`hf-mirror.com`)** 再点下载；已下完并通过 SHA-256 校验的文件会自动跳过，不会重复下载。
 
-本项目基于 [Apache-2.0](./LICENSE) 开源，核心语音合成与前端能力来自 [kevinzhow/mili-tts](https://github.com/kevinzhow/mili-tts)、[kevinzhow/chibi_tts_flutter](https://github.com/kevinzhow/chibi_tts_flutter)、[simulacra-inc/chibi-tts](https://github.com/simulacra-inc/chibi-tts) 与 [simulacra-inc/chibi-runtime](https://github.com/simulacra-inc/chibi-runtime)，详见 [NOTICE](./NOTICE)。
+### 🩺 症状：DSH (`dsh-mimo-speak`) 报未配置 API Key 或不支持语音克隆
+* 🔍 **判据**：`dsh-mimo-speak` 发请求前要求凭证库中 Key 非空；且本地离线引擎不支持 MiMo 云端参考音频克隆（`data:audio/...`）。
+* 🛠️ **最小修法**：在 DSH 插件卡片填任意占位 Key（如 `local`），清空语音克隆参考文件路径即可；需要云端克隆时在 DSH 点「接口地址 → 重置」切回官方。
+
+### 🩺 症状：macOS 提示「无法打开，因为无法验证开发者」
+* 🔍 **判据**：浏览器从 GitHub Release 下载的未签名 `.app` 带有 `com.apple.quarantine` 属性。
+* 🛠️ **最小修法**：在终端执行 `xattr -dr com.apple.quarantine KoeTTSPanel.app` 后再双击打开。
+
+---
+
+## ✅ 自查
+
+* [x] GitHub Actions 四平台云端构建全绿（Windows x64 / macOS Intel / macOS ARM64 / Linux x64）
+* [x] Windows 实机冒烟验证：单文件 11.12 MB（压缩包 6.50 MB），支持中文自定义路径便携生成 `config.toml` / `models/` / `dicts/`
+* [x] 零签名私钥、零 Secrets，升级新版本直接覆盖主程序即可，模型与配置完整保留
+* [x] 纯离线不外传文本，OpenAI + MiMo（含流式 SSE PCM 与断连取消）双协议就绪
+
+---
+
+## 🗺️ 路线图
+
+* [x] **v0.1.0**：`mili-tts`（中英双语 + 126 KB 音色自动扫描 + 运行时词典）+ `chibi-tts`（日语懒加载 + 重音词典）、OpenAI & MiMo 双协议、WinUI 3 / macOS HIG / Web 三套界面、托盘/菜单栏、四平台云端发版
+* [ ] **v0.2.0**：MP3/Opus 导出、MCP Server 子命令（`koe-tts-panel mcp`）、SRT 字幕批量配音、同系 `luroufan-tts`（台湾国语）及 ONNX 可选引擎扩展（KittenTTS / Piper / Kokoro）
+
+---
+
+## 🤝 致谢与许可证
+
+* 核心推理与前端能力基于 [kevinzhow/mili-tts](https://github.com/kevinzhow/mili-tts)、[kevinzhow/chibi_tts_flutter](https://github.com/kevinzhow/chibi_tts_flutter)、[simulacra-inc/chibi-tts](https://github.com/simulacra-inc/chibi-tts) 与 [simulacra-inc/chibi-runtime](https://github.com/simulacra-inc/chibi-runtime)，完整归属见 [NOTICE](NOTICE)。
+* 本项目采用 **[Apache-2.0](LICENSE)** 许可证开源，欢迎 Issue 与 PR！
+
+<div align="center"><sub>🌐 <a href="README.en.md">Read this in English →</a></sub></div>

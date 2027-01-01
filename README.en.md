@@ -1,41 +1,202 @@
-# Koe TTS Panel
+# 🎙️ Koe TTS Panel
 
-**English** · [简体中文](./README.md)
+<p align="center">
+  <img src="assets/banner.svg" alt="Koe TTS Panel: Portable Pure-Rust Offline Multilingual TTS Panel & Server" width="100%">
+</p>
 
-A **single-binary, pure-Rust, zero-Python / zero-Docker offline multilingual TTS desktop panel & local API server** (Chinese, English, and Japanese) powered by [`mili-tts`](https://github.com/kevinzhow/mili-tts) and [`chibi-tts`](https://github.com/simulacra-inc/chibi-tts).
+<p align="center">
+  <b>🌐 Language / 语言</b><br>
+  <a href="README.md"><img alt="切换到简体中文" src="https://img.shields.io/badge/%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87-%E5%88%87%E6%8D%A2%E8%AF%AD%E8%A8%80-2f81f7?style=for-the-badge&amp;logo=googletranslate&amp;logoColor=white" height="28"></a>
+  <a href="README.en.md"><img alt="English (Current)" src="https://img.shields.io/badge/English-Current-3fb950?style=for-the-badge&amp;logo=googletranslate&amp;logoColor=white" height="28"></a><br>
+  <sub>Current: English　·　<a href="README.md">切换到简体中文 →</a></sub>
+</p>
 
-## Highlights
+<p align="center">
+  <a href="LICENSE"><img alt="License Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-3fb950?style=flat-square"></a>
+  <a href="https://github.com/strange2000/koe-tts-panel/releases"><img alt="Version 0.1.0" src="https://img.shields.io/badge/version-0.1.0-d29922?style=flat-square"></a>
+  <img alt="Pure Rust" src="https://img.shields.io/badge/pure-Rust-f97316?style=flat-square">
+  <img alt="Languages ZH EN JA" src="https://img.shields.io/badge/languages-ZH%20%C2%B7%20EN%20%C2%B7%20JA-2f81f7?style=flat-square">
+  <img alt="API OpenAI + MiMo" src="https://img.shields.io/badge/API-OpenAI%20%2B%20MiMo-8b5cf6?style=flat-square">
+  <img alt="Platforms Windows macOS Linux" src="https://img.shields.io/badge/platform-Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-8b949e?style=flat-square">
+</p>
 
-* **Native Desktop Feel, Zero Electron Bloat**:
-  * **Windows**: System tray icon (no console window) + WinUI 3 Fluent window via system WebView2 (auto-falls back to default browser if WebView2 is absent).
-  * **macOS**: Menu bar icon (`LSUIElement`, no Dock icon) + Apple HIG window via native WKWebView.
-  * **Web / Linux**: Clean modern universal web studio at `http://127.0.0.1:18765/`.
-  * Closing the main window destroys the WebView immediately, keeping idle background RAM around **~80 MB** and **0% CPU**.
-* **Portable by Design**: Stores `models/`, `dicts/`, and `config.toml` next to the binary (or next to `KoeTTSPanel.app` on macOS). Override with `--data-dir <path>`.
-* **Tiny & Fast on CPU**: ~19 MB total for ZH/EN/JA models, 17–30× real-time on a single CPU core, 24 kHz mono output.
-* **Dual API Compatibility**:
-  * **OpenAI TTS** (`POST /v1/audio/speech`, `GET /v1/models`, `GET /v1/voices`) — works with Cherry Studio, SillyTavern, Open WebUI, LobeChat, Home Assistant, etc.
-  * **MiMo TTS** (`POST /v1/chat/completions`, both non-streaming WAV and `stream: true` sentence-by-sentence SSE 24 kHz PCM with disconnect cancellation) — works out of the box with DSH (`dsh-mimo-speak`), Pot (`pot-mimo-tts`), and Bob (`bob-mimo-tts`).
-* **Apache-2.0 Licensed**: Code, models, and voices are free for personal and commercial use.
+**A single-binary, pure-Rust, zero-Python / zero-Docker offline multilingual (ZH / EN / JA) desktop voice panel and local TTS API server.**
 
-## Quick Start
+Double-click and start speaking — no terminal setup, no GPU, no cloud APIs. Use it directly as an **offline voice studio** to audition and export `.wav` files, or keep it running quietly in your system tray / menu bar to power DSH, Pot, Bob, Cherry Studio, SillyTavern, Open WebUI, and Home Assistant via **OpenAI TTS** and **MiMo TTS** APIs.
 
-1. Download the archive for your platform from [Releases](https://github.com/strange2000/koe-tts-panel/releases) and extract it to any folder.
-2. On macOS, remove the browser quarantine flag once:
-   ```bash
-   xattr -dr com.apple.quarantine KoeTTSPanel.app
-   ```
-3. Launch the app → open **Models** → click **Download All** (SHA-256 verified, supports mirror override) → start synthesizing in **Studio** or connect your apps via `http://127.0.0.1:18765/v1`.
+> 🔒 **100% Local & Offline, Zero Telemetry.** After the one-time download of open-source weights (~19 MB total), your text never leaves your machine. Code, models, and voices are all **Apache-2.0** licensed for personal and commercial use.
 
-## CLI Usage
+📄 **Full Bilingual Documentation.** `README.md` (Simplified Chinese) and `README.en.md` (English) maintain full section-by-section parity with one-click switching at top and bottom.
 
-```bash
-koe-tts-panel status
-koe-tts-panel download all
-koe-tts-panel speak "Hello from Koe TTS Panel!" -o hello.wav
-koe-tts-panel --data-dir ./my-data serve --headless --port 18765
+---
+
+## 📦 What It Is
+
+| Item | Details |
+|---|---|
+| Form Factor | Pure-Rust portable binary (Windows `.exe` ~11 MB / macOS `.app` / Linux headless binary) |
+| Bundled Engines | **`mili-tts` v0.3** (Mandarin + English, 5.1 MB trunk + 126 KB/voice) + **`chibi-tts`** (Japanese, lazy-loaded on demand) |
+| UI Surfaces | **WinUI 3** native window + system tray (no console) on Windows; **Apple HIG** native window + menu bar (`LSUIElement`, no Dock icon) on macOS; clean universal **Web UI** in any browser |
+| Footprint | Destroys WebView when closed to tray (~**80 MB idle RAM**, **0% CPU**); **17–30× real-time** on 1 CPU core (24 kHz mono) |
+| Protocols | **OpenAI TTS** (`POST /v1/audio/speech`) + **MiMo TTS** (`POST /v1/chat/completions`, both WAV and `stream: true` sentence-level SSE PCM) |
+| License | Apache-2.0 (code & default models commercially usable) |
+
+| Sister Projects | Role | Repository |
+|---|---|---|
+| **bob-mimo-tts** | macOS Bob TTS plugin (MiMo wire format) | <https://github.com/strange2000/bob-mimo-tts> |
+| **pot-mimo-tts** | Windows Pot TTS plugin (MiMo wire format) | <https://github.com/strange2000/pot-mimo-tts> |
+| **dsh-tight-sidebar** | Compact sidebar skin for DeepSeek Harness | <https://github.com/strange2000/dsh-tight-sidebar> |
+| **koe-tts-panel** | Local offline multilingual TTS panel & OpenAI/MiMo server | This repository |
+
+---
+
+## ✨ Features
+
+* 🖥️ **Native Desktop Feel, Zero Electron Bloat**: Powered by `tao + tray-icon + wry`, reusing system WebView2 / WKWebView with no console window and no Dock clutter. Closing the window immediately frees WebView memory; if WebView2 is missing on stripped Windows editions, it **gracefully falls back to your default browser**.
+* 🌐 **100% Graphical Configuration**: Audition & export `.wav`, one-click SHA-256 verified model downloads (with Hugging Face / mirror selector), live-reloading ZH/EN/JA pronunciation dictionaries, voice alias mapping, and port settings — all inside the panel.
+* 🔀 **Smart Language Routing & Disconnect Cancellation**: Automatically routes Japanese Kana to `chibi-tts` and Chinese/English/mixed text to `mili-tts`. Dropping an SSE stream (e.g., pressing `Esc` in DSH) immediately cancels remaining synthesis.
+* 🧩 **Auto-Discovered 126 KB Voice Adapters**: Drop any new `*.film.gguf` voice file into `models/mili/` and hit Reload — no rebuild required.
+* 📁 **Truly Portable & Dual-Boot Friendly**: Stores all data relative to the executable (or next to `KoeTTSPanel.app` on macOS) without touching `AppData` or the registry. Windows and macOS dual-boot users can place both binaries on one shared drive and share a single ~19 MB `models/`, `dicts/`, and `config.toml`.
+
+---
+
+## 📖 Quick Start (Zero CLI)
+
+### 1. Download for Your Platform
+
+Grab the archive for your OS from [Releases](https://github.com/strange2000/koe-tts-panel/releases) and extract it to **any folder**:
+
+| Platform | Archive | Size | Notes |
+|---|---|---:|---|
+| 🪟 **Windows x64** | `koe-tts-panel-windows-x64.zip` | ~6.5 MB | Extract and double-click `koe-tts-panel.exe` |
+| 🍎 **macOS Intel (`x86_64`)** | `koe-tts-panel-macos-x64-intel.zip` | ~6.4 MB | Extract `KoeTTSPanel.app` |
+| 🍎 **macOS Apple Silicon (`arm64`)** | `koe-tts-panel-macos-arm64.zip` | ~6.2 MB | Extract `KoeTTSPanel.app` |
+| 🐧 **Linux x64 (Headless)** | `koe-tts-panel-linux-x64-headless.tar.gz` | ~6.1 MB | Zero GTK deps; open panel in browser |
+
+### 2. First-Launch Clearance (No Paid Certificates)
+
+* **Windows**: Double-click `koe-tts-panel.exe`. If SmartScreen prompts once, choose *More info → Run anyway*.
+* **macOS**: Remove the browser quarantine attribute once before opening:
+  ```bash
+  xattr -dr com.apple.quarantine KoeTTSPanel.app
+  ```
+
+### 3. Download Models & Speak
+
+1. Launch the app — the panel opens automatically and stays accessible from your tray / menu bar;
+2. Open **Models** → pick Hugging Face or mirror (`hf-mirror.com`) → click **Download All** (~19 MB total, SHA-256 verified);
+3. Return to **Studio**, choose a voice, adjust speed, and click **Synthesize & Play** or **Export WAV** — fully offline from now on!
+
+---
+
+## 🔌 Connect Your Apps
+
+Default listen address: `http://127.0.0.1:18765` (configurable in **Settings**):
+
+| Client | Protocol | Configuration |
+|---|---|---|
+| 🤖 **DSH (`dsh-mimo-speak`)** | MiMo (SSE PCM streaming + `Esc` abort) | *Settings → Speech* → set **Endpoint base** to `http://127.0.0.1:18765/v1` (click *Reset* anytime to switch back to cloud MiMo) |
+| 🪟 **Pot (`pot-mimo-tts`)** | MiMo (WAV) | Set **Endpoint** to `http://127.0.0.1:18765/v1/chat/completions`, API Key to any placeholder like `local` |
+| 🍎 **Bob (`bob-mimo-tts`)** | MiMo (WAV) | Point compatible endpoint to `http://127.0.0.1:18765/v1/chat/completions` |
+| 💬 **Cherry Studio / SillyTavern / Open WebUI / LobeChat / Home Assistant** | OpenAI TTS | Choose OpenAI TTS → Base URL `http://127.0.0.1:18765/v1`, Model `tts-1` or `koe-auto`, API Key `local` |
+
+---
+
+## 🗺️ Architecture
+
+<p align="center">
+  <img src="assets/architecture.svg" alt="Koe TTS Panel Architecture" width="100%">
+</p>
+
+### Portable Directory Layout (Dual-Boot Shared Drive Ready)
+
+```text
+<Any Folder>/
+├── koe-tts-panel.exe       ← Windows binary (overwrite directly to upgrade)
+├── KoeTTSPanel.app         ← macOS app bundle (overwrite directly to upgrade)
+├── config.toml             ← Host/port, startup behavior & voice aliases
+├── dicts/                  ← Custom pronunciation dicts (zh_user_dict.tsv / en_user_dict.tsv / ja_words.tsv)
+├── models/
+│   ├── mili/               ← mili-tts trunk + auto-scanned *.film.gguf (126 KB/voice) + mili-yomi-zh
+│   └── chibi/              ← chibi-tts JA model + chibi-yomi + words.tsv (lazy-loaded)
+└── koe-tts-panel.log       ← Runtime log
 ```
 
-## License
+---
 
-Licensed under [Apache-2.0](./LICENSE). See [NOTICE](./NOTICE) for upstream attributions.
+## 💻 CLI Mode
+
+Full CLI support for scripting and headless servers (on Windows, passing arguments attaches cleanly to the parent terminal):
+
+```bash
+# Check portable paths and downloaded model status
+koe-tts-panel status
+
+# Download and SHA-256 verify models (all | mili | chibi)
+koe-tts-panel download all --mirror https://hf-mirror.com
+
+# Synthesize text directly to a 24 kHz WAV file
+koe-tts-panel speak "Hello from Koe TTS Panel!" -o hello.wav
+koe-tts-panel speak "こんにちは、ローカル音声合成のテストです。" --voice mio -o ja.wav
+
+# Run headless with a custom data directory
+koe-tts-panel --data-dir ./my-tts-data serve --headless --port 18765
+```
+
+---
+
+## 🎛️ API Reference
+
+| Endpoint | Method | Description |
+|---|---|---|
+| `/` | `GET` | Built-in control panel (`?ui=macos` / `?ui=winui` / default Web) |
+| `/v1/audio/speech` | `POST` | OpenAI-compatible TTS (`wav` / `pcm`, `speed`, default `alloy`/`nova` alias mapping) |
+| `/v1/chat/completions` | `POST` | MiMo-compatible TTS (non-streaming Base64 WAV + `stream: true` SSE 24 kHz PCM) |
+| `/v1/models` | `GET` | Standard OpenAI model list |
+| `/v1/voices` | `GET` | Loaded voices and alias mappings |
+| `/health` | `GET` | Service status, data path, engine state, and download progress |
+
+---
+
+## 🧭 Troubleshooting
+
+### 🩺 Symptom: Launching on Windows opens the browser instead of a native window
+* 🔍 **Cause**: Edge WebView2 Runtime is missing (common on stripped Win10 / LTSC installs).
+* 🛠️ **Fix**: This is the built-in automatic fallback — the browser UI is 100% functional. Install Microsoft Evergreen WebView2 Runtime if you prefer the standalone native window.
+
+### 🩺 Symptom: Model downloads are slow or time out
+* 🔍 **Cause**: Direct access to `huggingface.co` is throttled on your network.
+* 🛠️ **Fix**: Switch the source to `hf-mirror.com` in **Models** and click download again. Already verified SHA-256 files are automatically skipped.
+
+### 🩺 Symptom: DSH (`dsh-mimo-speak`) complains about missing API Key or voice cloning
+* 🔍 **Cause**: `dsh-mimo-speak` checks for a non-empty credential before sending requests, and offline engines do not support cloud MiMo `data:audio/...` voice cloning.
+* 🛠️ **Fix**: Enter any placeholder key (e.g. `local`) in DSH and clear the voice-clone sample path. Click *Reset* on the endpoint field whenever you want to use cloud MiMo.
+
+### 🩺 Symptom: macOS warns that the developer cannot be verified
+* 🔍 **Cause**: Unsigned binaries downloaded via a browser receive the `com.apple.quarantine` extended attribute.
+* 🛠️ **Fix**: Run `xattr -dr com.apple.quarantine KoeTTSPanel.app` once in Terminal, then open normally.
+
+---
+
+## ✅ Verification Checklist
+
+* [x] Four-platform GitHub Actions builds passing (Windows x64, macOS Intel, macOS ARM64, Linux x64)
+* [x] Windows live smoke test verified: 11.12 MB binary (6.50 MB zip), portable Unicode path, `/health` & `/v1/models` verified
+* [x] Zero signing certificates or secrets — direct file overwrite upgrades preserve all models, dicts, and config
+* [x] Pure offline privacy + OpenAI & MiMo (streaming SSE PCM + disconnect cancellation) ready
+
+---
+
+## 🗺️ Roadmap
+
+* [x] **v0.1.0**: `mili-tts` (ZH/EN + 126 KB voice auto-scan + runtime dicts) + `chibi-tts` (lazy JA + accent dict), OpenAI & MiMo dual APIs, WinUI 3 / macOS HIG / Web UIs, tray/menu bar, four-platform cloud releases
+* [ ] **v0.2.0**: MP3/Opus export, MCP server subcommand (`koe-tts-panel mcp`), batch SRT dubbing, `luroufan-tts` (Taiwan Mandarin), and optional ONNX engines (KittenTTS / Piper / Kokoro)
+
+---
+
+## 🤝 Credits & License
+
+* Powered by [kevinzhow/mili-tts](https://github.com/kevinzhow/mili-tts), [kevinzhow/chibi_tts_flutter](https://github.com/kevinzhow/chibi_tts_flutter), [simulacra-inc/chibi-tts](https://github.com/simulacra-inc/chibi-tts), and [simulacra-inc/chibi-runtime](https://github.com/simulacra-inc/chibi-runtime). See [NOTICE](NOTICE) for full attributions.
+* Licensed under **[Apache-2.0](LICENSE)**. Issues and PRs are welcome!
+
+<div align="center"><sub>🌐 <a href="README.md">切换到简体中文 →</a></sub></div>

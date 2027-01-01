@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="1200" height="320" role="img" aria-label="Koe TTS Panel Banner">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0d1117"/>
+      <stop offset="52%" stop-color="#131b2e"/>
+      <stop offset="100%" stop-color="#1b1536"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="50%" stop-color="#6366f1"/>
+      <stop offset="100%" stop-color="#a855f7"/>
+    </linearGradient>
+    <linearGradient id="wave" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#7dd3fc"/>
+      <stop offset="100%" stop-color="#818cf8"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="78%" cy="45%" r="42%">
+      <stop offset="0%" stop-color="#6366f1" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#6366f1" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <rect width="1200" height="320" rx="20" fill="url(#bg)"/>
+  <rect width="1200" height="320" rx="20" fill="url(#glow)"/>
+  <rect x="1" y="1" width="1198" height="318" rx="19" fill="none" stroke="rgba(255,255,255,0.10)" stroke-width="1.5"/>
+
+  <!-- Subtle grid dots -->
+  <g fill="rgba(255,255,255,0.06)">
+    <circle cx="880" cy="54" r="2"/><circle cx="916" cy="54" r="2"/><circle cx="952" cy="54" r="2"/><circle cx="988" cy="54" r="2"/><circle cx="1024" cy="54" r="2"/><circle cx="1060" cy="54" r="2"/><circle cx="1096" cy="54" r="2"/><circle cx="1132" cy="54" r="2"/>
+    <circle cx="880" cy="90" r="2"/><circle cx="916" cy="90" r="2"/><circle cx="952" cy="90" r="2"/><circle cx="988" cy="90" r="2"/><circle cx="1024" cy="90" r="2"/><circle cx="1060" cy="90" r="2"/><circle cx="1096" cy="90" r="2"/><circle cx="1132" cy="90" r="2"/>
+    <circle cx="880" cy="230" r="2"/><circle cx="916" cy="230" r="2"/><circle cx="952" cy="230" r="2"/><circle cx="988" cy="230" r="2"/><circle cx="1024" cy="230" r="2"/><circle cx="1060" cy="230" r="2"/><circle cx="1096" cy="230" r="2"/><circle cx="1132" cy="230" r="2"/>
+    <circle cx="880" cy="266" r="2"/><circle cx="916" cy="266" r="2"/><circle cx="952" cy="266" r="2"/><circle cx="988" cy="266" r="2"/><circle cx="1024" cy="266" r="2"/><circle cx="1060" cy="266" r="2"/><circle cx="1096" cy="266" r="2"/><circle cx="1132" cy="266" r="2"/>
+  </g>
+
+  <!-- Brand Icon Tile -->
+  <g transform="translate(64, 72)">
+    <rect width="74" height="74" rx="18" fill="url(#accent)"/>
+    <rect x="17" y="29" width="6" height="16" rx="3" fill="#ffffff"/>
+    <rect x="26" y="20" width="6" height="34" rx="3" fill="#ffffff"/>
+    <rect x="35" y="13" width="6" height="48" rx="3" fill="#ffffff"/>
+    <rect x="44" y="22" width="6" height="30" rx="3" fill="#ffffff"/>
+    <rect x="53" y="30" width="6" height="14" rx="3" fill="#ffffff"/>
+  </g>
+
+  <!-- Title & Bilingual Subtitle -->
+  <text x="158" y="108" fill="#f8fafc" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI Variable', 'PingFang SC', 'Microsoft YaHei UI', sans-serif" font-size="42" font-weight="700" letter-spacing="-0.8">Koe TTS Panel</text>
+  <text x="158" y="142" fill="#94a3b8" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI Variable', 'PingFang SC', 'Microsoft YaHei UI', sans-serif" font-size="18" font-weight="400">纯 Rust 单文件离线多语种语音面板 · Portable Offline Multilingual TTS Panel &amp; Server</text>
+
+  <!-- Feature Pills -->
+  <g transform="translate(64, 184)" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', sans-serif" font-size="14" font-weight="600">
+    <rect x="0" y="0" width="152" height="34" rx="17" fill="rgba(56,189,248,0.14)" stroke="rgba(56,189,248,0.40)"/>
+    <text x="76" y="22" fill="#7dd3fc" text-anchor="middle">ZH · EN · JA 三语</text>
+
+    <rect x="166" y="0" width="176" height="34" rx="17" fill="rgba(99,102,241,0.16)" stroke="rgba(99,102,241,0.45)"/>
+    <text x="254" y="22" fill="#a5b4fc" text-anchor="middle">OpenAI + MiMo 双协议</text>
+
+    <rect x="356" y="0" width="186" height="34" rx="17" fill="rgba(168,85,247,0.15)" stroke="rgba(168,85,247,0.42)"/>
+    <text x="449" y="22" fill="#d8b4fe" text-anchor="middle">WinUI · macOS · Web</text>
+
+    <rect x="556" y="0" width="176" height="34" rx="17" fill="rgba(34,197,94,0.14)" stroke="rgba(34,197,94,0.40)"/>
+    <text x="644" y="22" fill="#86efac" text-anchor="middle">Zero Python · ~11 MB</text>
+  </g>
+
+  <!-- Bottom Meta Line -->
+  <text x="64" y="264" fill="#64748b" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13.5">mili-tts v0.3 (ZH/EN) + chibi-tts (JA)  ·  24 kHz CPU 17–30× RT  ·  ~80 MB Idle RAM  ·  Apache-2.0</text>
+
+  <!-- Right Decorative Soundwave Graphic -->
+  <g transform="translate(886, 98)">
+    <rect x="0" y="54" width="12" height="36" rx="6" fill="url(#wave)" opacity="0.45"/>
+    <rect x="24" y="34" width="12" height="76" rx="6" fill="url(#wave)" opacity="0.65"/>
+    <rect x="48" y="14" width="12" height="116" rx="6" fill="url(#wave)" opacity="0.85"/>
+    <rect x="72" y="28" width="12" height="88" rx="6" fill="url(#wave)" opacity="0.95"/>
+    <rect x="96" y="0" width="12" height="144" rx="6" fill="url(#wave)"/>
+    <rect x="120" y="24" width="12" height="96" rx="6" fill="url(#wave)" opacity="0.92"/>
+    <rect x="144" y="42" width="12" height="60" rx="6" fill="url(#wave)" opacity="0.78"/>
+    <rect x="168" y="18" width="12" height="108" rx="6" fill="url(#wave)" opacity="0.88"/>
+    <rect x="192" y="38" width="12" height="68" rx="6" fill="url(#wave)" opacity="0.62"/>
+    <rect x="216" y="56" width="12" height="32" rx="6" fill="url(#wave)" opacity="0.42"/>
+  </g>
+</svg>

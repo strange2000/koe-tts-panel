@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 420" width="1120" height="420" role="img" aria-label="Koe TTS Panel Architecture">
+  <defs>
+    <linearGradient id="cardBg" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#161b26"/>
+      <stop offset="100%" stop-color="#11151f"/>
+    </linearGradient>
+    <linearGradient id="coreBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1e2744"/>
+      <stop offset="100%" stop-color="#211a3b"/>
+    </linearGradient>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#6366f1"/>
+    </marker>
+  </defs>
+
+  <rect width="1120" height="420" rx="18" fill="#0d1117"/>
+  <rect x="1" y="1" width="1118" height="418" rx="17" fill="none" stroke="rgba(255,255,255,0.08)"/>
+
+  <!-- Column 1: Clients -->
+  <text x="44" y="42" fill="#94a3b8" font-family="-apple-system, 'Segoe UI', 'PingFang SC', sans-serif" font-size="13" font-weight="700" letter-spacing="1">CLIENTS · 接入端</text>
+
+  <g transform="translate(40, 60)">
+    <rect width="268" height="92" rx="12" fill="url(#cardBg)" stroke="rgba(56,189,248,0.35)"/>
+    <text x="18" y="30" fill="#7dd3fc" font-family="-apple-system, 'Segoe UI', 'PingFang SC', sans-serif" font-size="15" font-weight="700">OpenAI TTS 客户端</text>
+    <text x="18" y="54" fill="#cbd5e1" font-family="-apple-system, 'Segoe UI', 'PingFang SC', sans-serif" font-size="12.5">Cherry Studio · SillyTavern · LobeChat</text>
+    <text x="18" y="74" fill="#94a3b8" font-family="ui-monospace, monospace" font-size="11.5">POST /v1/audio/speech</text>
+  </g>
+
+  <g transform="translate(40, 168)">
+    <rect width="268" height="92" rx="12" fill="url(#cardBg)" stroke="rgba(168,85,247,0.38)"/>
+    <text x="18" y="30" fill="#d8b4fe" font-family="-apple-system, 'Segoe UI', 'PingFang SC', sans-serif" font-size="15" font-weight="700">MiMo 协议客户端</text>
+    <text x="18" y="54" fill="#cbd5e1" font-family="-apple-system, 'Segoe UI', 'PingFang SC', sans-serif" font-size="12.5">DSH (dsh-mimo-speak) · Pot · Bob</text>
+    <text x="18" y="74" fill="#94a3b8" font-family="ui-monospace, monospace" font-size="11.5">POST /v1/chat/completions (WAV / SSE)</text>
+  </g>
+
+  <g transform="translate(40, 276)">
+    <rect width="268" height="92" rx="12" fill="url(#cardBg)" stroke="rgba(34,197,94,0.35)"/>
+    <text x="18" y="30" fill="#86efac" font-family="-apple-system, 'Segoe UI', 'PingFang SC', sans-serif" font-size="15" font-weight="700">开箱即用 / CLI</text>
+    <text x="18" y="54" fill="#cbd5e1" font-family="-apple-system, 'Segoe UI', 'PingFang SC', sans-serif" font-size="12.5">WinUI 3 · macOS HIG · 通用 Web 面板</text>
+    <text x="18" y="74" fill="#94a3b8" font-family="ui-monospace, monospace" font-size="11.5">GET /  ·  koe-tts-panel speak</text>
+  </g>
+
+  <!-- Arrows Col 1 -> Col 2 -->
+  <line x1="312" y1="106" x2="386" y2="175" stroke="#6366f1" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="312" y1="214" x2="386" y2="214" stroke="#6366f1" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="312" y1="322" x2="386" y2="255" stroke="#6366f1" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- Column 2: Koe TTS Panel Core -->
+  <text x="396" y="42" fill="#94a3b8" font-family="-apple-system, 'Segoe UI', 'PingFang SC', sans-serif" font-size="13" font-weight="700" letter-spacing="1">SINGLE BINARY · 纯 RUST 本体 (~11 MB)</text>
+
+  <g transform="translate(392, 60)">
+    <rect width="336" height="308" rx="16" fill="url(#coreBg)" stroke="rgba(129,140,248,0.55)" stroke-width="1.5"/>
+    <text x="22" y="36" fill="#f8fafc" font-family="-apple-system, 'Segoe UI', 'PingFang SC', sans-serif" font-size="18" font-weight="700">Koe TTS Panel</text>
+    <text x="22" y="56" fill="#a5b4fc" font-family="ui-monospace, monospace" font-size="12">127.0.0.1:18765 · Zero Python / Docker</text>
+
+    <rect x="20" y="76" width="296" height="58" rx="10" fill="rgba(15,23,42,0.55)" stroke="rgba(255,255,255,0.10)"/>
+    <text x="34" y="100" fill="#e2e8f0" font-family="-apple-system, 'Segoe UI', 'PingFang SC', sans-serif" font-size="13.5" font-weight="600">Tray / Menu Bar + Native WebView</text>
+    <text x="34" y="120" fill="#94a3b8" font-family="-apple-system, 'Segoe UI', 'PingFang SC', sans-serif" font-size="12">关窗释放 WebView · 后台仅 ~80 MB RAM</text>
+
+    <rect x="20" y="148" width="296" height="64" rx="10" fill="rgba(15,23,42,0.55)" stroke="rgba(255,255,255,0.10)"/>
+    <text x="34" y="172" fill="#e2e8f0" font-family="-apple-system, 'Segoe UI', 'PingFang SC', sans-serif" font-size="13.5" font-weight="600">语种自动路由 + 音色映射 + 断连取消</text>
+    <text x="34" y="194" fill="#94a3b8" font-family="-apple-system, 'Segoe UI', 'PingFang SC', sans-serif" font-size="12">假名 → chibi · 中/英 → mili · Esc 即停</text>
+
+    <rect x="20" y="226" width="296" height="62" rx="10" fill="rgba(15,23,42,0.55)" stroke="rgba(255,255,255,0.10)"/>
+    <text x="34" y="250" fill="#e2e8f0" font-family="-apple-system, 'Segoe UI', 'PingFang SC', sans-serif" font-size="13.5" font-weight="600">SHA-256 模型下载器 + 原子热更新词典</text>
+    <text x="34" y="272" fill="#94a3b8" font-family="-apple-system, 'Segoe UI', 'PingFang SC', sans-serif" font-size="12">HF 官方 / hf-mirror.com · 缺啥补啥</text>
+  </g>
+
+  <!-- Arrows Col 2 -> Col 3 -->
+  <line x1="732" y1="150" x2="796" y2="122" stroke="#6366f1" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="732" y1="214" x2="796" y2="214" stroke="#6366f1" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="732" y1="286" x2="796" y2="314" stroke="#6366f1" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- Column 3: Portable Data & Engines -->
+  <text x="806" y="42" fill="#94a3b8" font-family="-apple-system, 'Segoe UI', 'PingFang SC', sans-serif" font-size="13" font-weight="700" letter-spacing="1">PORTABLE DATA · 便携目录（双系统共享）</text>
+
+  <g transform="translate(802, 60)">
+    <rect width="278" height="106" rx="12" fill="url(#cardBg)" stroke="rgba(56,189,248,0.35)"/>
+    <text x="18" y="30" fill="#7dd3fc" font-family="-apple-system, 'Segoe UI', 'PingFang SC', sans-serif" font-size="15" font-weight="700">mili-tts v0.3（中 / 英）</text>
+    <text x="18" y="54" fill="#cbd5e1" font-family="-apple-system, 'Segoe UI', 'PingFang SC', sans-serif" font-size="12.5">5.1 MB 底座 + 126 KB/音色 (.film.gguf)</text>
+    <text x="18" y="74" fill="#cbd5e1" font-family="-apple-system, 'Segoe UI', 'PingFang SC', sans-serif" font-size="12.5">+ 2.0 MB mili-yomi-zh 多音字模型</text>
+    <text x="18" y="94" fill="#64748b" font-family="ui-monospace, monospace" font-size="11.5">models/mili/ · 自动扫描新音色</text>
+  </g>
+
+  <g transform="translate(802, 180)">
+    <rect width="278" height="90" rx="12" fill="url(#cardBg)" stroke="rgba(244,114,182,0.38)"/>
+    <text x="18" y="30" fill="#f9a8d4" font-family="-apple-system, 'Segoe UI', 'PingFang SC', sans-serif" font-size="15" font-weight="700">chibi-tts（日本語 · 懒加载）</text>
+    <text x="18" y="54" fill="#cbd5e1" font-family="-apple-system, 'Segoe UI', 'PingFang SC', sans-serif" font-size="12.5">5.0 MB 声学 + 6.8 MB chibi-yomi</text>
+    <text x="18" y="74" fill="#64748b" font-family="ui-monospace, monospace" font-size="11.5">models/chibi/ · mio / yamato</text>
+  </g>
+
+  <g transform="translate(802, 284)">
+    <rect width="278" height="84" rx="12" fill="url(#cardBg)" stroke="rgba(250,204,21,0.35)"/>
+    <text x="18" y="30" fill="#fde047" font-family="-apple-system, 'Segoe UI', 'PingFang SC', sans-serif" font-size="15" font-weight="700">配置与三语自定义词典</text>
+    <text x="18" y="52" fill="#cbd5e1" font-family="ui-monospace, monospace" font-size="11.5">config.toml · dicts/{zh,en,ja}.tsv</text>
+    <text x="18" y="72" fill="#94a3b8" font-family="-apple-system, 'Segoe UI', 'PingFang SC', sans-serif" font-size="12">纯只读友好 · 支持 exFAT 共享盘</text>
+  </g>
+</svg>
