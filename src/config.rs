@@ -33,6 +33,10 @@ pub struct AppConfig {
     pub default_speed: f32,
     /// Mapping of external client voice names (MiMo / OpenAI) to local voice IDs.
     pub voice_aliases: BTreeMap<String, String>,
+    /// Preserves unknown fields written by newer versions (e.g. dual-OS shared drives)
+    /// so saving settings from an older version never strips newer options.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, toml::Value>,
 }
 
 impl Default for AppConfig {
@@ -69,6 +73,7 @@ impl Default for AppConfig {
             default_ja_voice: "mio".into(),
             default_speed: 1.0,
             voice_aliases,
+            extra: BTreeMap::new(),
         }
     }
 }
@@ -124,7 +129,11 @@ impl AppConfig {
     pub fn save(&self, path: &Path) -> Result<(), String> {
         let mut clean = self.clone();
         clean.sanitize();
-        let serialized = toml::to_string_pretty(&clean)
+        // Convert to a `toml::Table` first so scalar fields inside `extra` are always emitted
+        // before sub-tables like `[voice_aliases]` (preventing `ValueAfterTable` errors).
+        let table = toml::Value::try_from(&clean)
+            .map_err(|e| format!("failed to build config table: {e}"))?;
+        let serialized = toml::to_string_pretty(&table)
             .map_err(|e| format!("failed to serialize config: {e}"))?;
         if let Some(parent) = path.parent() {
             fs::create_dir_all(parent).map_err(|e| format!("failed to create config dir: {e}"))?;
@@ -182,5 +191,56 @@ mod tests {
 
         cfg.api_token = "my-secret-lan-token-123".into();
         assert!(cfg.validate_network_exposure().is_ok());
+    }
+
+    #[test]
+    fn unknown_future_config_fields_survive_save_roundtrip() {
+        let raw = r#"
+host = "127.0.0.1"
+port = 18765
+future_scalar_flag = true
+future_count = 42
+
+[voice_aliases]
+alloy = "auto"
+
+[future_section]
+mode = "experimental"
+"#;
+        let parsed: AppConfig = toml::from_str(raw).expect("parse config with unknown fields");
+        assert_eq!(
+            parsed.extra.get("future_scalar_flag"),
+            Some(&toml::Value::Boolean(true))
+        );
+        assert_eq!(
+            parsed.extra.get("future_count"),
+            Some(&toml::Value::Integer(42))
+        );
+        assert!(parsed.extra.contains_key("future_section"));
+
+        let tmp = std::env::temp_dir().join(format!(
+            "koe-cfg-roundtrip-{}.toml",
+            std::process::id()
+        ));
+        parsed.save(&tmp).expect("save config with mixed scalar/table extras");
+        let reloaded = AppConfig::load_or_create(&tmp);
+        let _ = fs::remove_file(&tmp);
+
+        assert_eq!(
+            reloaded.extra.get("future_scalar_flag"),
+            Some(&toml::Value::Boolean(true))
+        );
+        assert_eq!(
+            reloaded.extra.get("future_count"),
+            Some(&toml::Value::Integer(42))
+        );
+        assert_eq!(
+            reloaded
+                .extra
+                .get("future_section")
+                .and_then(|v| v.get("mode"))
+                .and_then(|v| v.as_str()),
+            Some("experimental")
+        );
     }
 }

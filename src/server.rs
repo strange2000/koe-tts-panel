@@ -829,6 +829,10 @@ async fn update_config(
         return json_error(StatusCode::BAD_REQUEST, &e);
     }
     let old = state.config.read().await.clone();
+    // Preserve any unknown fields from `config.toml` that the UI payload did not echo back.
+    for (k, v) in &old.extra {
+        new_cfg.extra.entry(k.clone()).or_insert_with(|| v.clone());
+    }
     let restart_required =
         old.host != new_cfg.host || old.port != new_cfg.port || old.allow_remote != new_cfg.allow_remote;
     if let Err(e) = new_cfg.save(&state.paths.config_file) {

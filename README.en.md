@@ -13,7 +13,7 @@
 
 <p align="center">
   <a href="LICENSE"><img alt="License Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-3fb950?style=flat-square"></a>
-  <a href="https://github.com/strange2000/koe-tts-panel/releases"><img alt="Version 0.1.15" src="https://img.shields.io/badge/version-0.1.15-d29922?style=flat-square"></a>
+  <a href="https://github.com/strange2000/koe-tts-panel/releases"><img alt="Version 0.1.16" src="https://img.shields.io/badge/version-0.1.16-d29922?style=flat-square"></a>
   <img alt="Pure Rust" src="https://img.shields.io/badge/pure-Rust-f97316?style=flat-square">
   <img alt="Languages ZH EN JA" src="https://img.shields.io/badge/languages-ZH%20%C2%B7%20EN%20%C2%B7%20JA-2f81f7?style=flat-square">
   <img alt="API OpenAI + MiMo" src="https://img.shields.io/badge/API-OpenAI%20%2B%20MiMo-8b5cf6?style=flat-square">
@@ -57,10 +57,18 @@ Double-click and start speaking — no terminal setup, no GPU, no cloud APIs. Us
 * 🌐 **100% Graphical Configuration**: Audition & export `.wav`, one-click SHA-256 verified model downloads (with Hugging Face / mirror selector), live-reloading ZH/EN/JA pronunciation dictionaries, voice alias mapping, and port settings — all inside the panel.
 * 🔀 **Smart Language Routing & Disconnect Cancellation**: Automatically routes Japanese Kana to `chibi-tts` and Chinese/English/mixed text to `mili-tts`. Dropping an SSE stream (e.g., pressing `Esc` in DSH) immediately cancels remaining synthesis.
 * 🧩 **Auto-Discovered 126 KB Voice Adapters**: Drop any new `*.film.gguf` voice file into `models/mili/` and hit Reload — no rebuild required.
-* 📁 **Truly Portable & Dual-Boot Friendly**: Stores all data relative to the executable (or next to `KoeTTSPanel.app` on macOS) without touching `AppData` or the registry. Windows and macOS dual-boot users can place both binaries on one shared drive and share a single ~19 MB `models/`, `dicts/`, and `config.toml`.
+* 📁 **Truly Portable & Dual-Boot Friendly**: Stores all data relative to the executable (or next to `KoeTTSPanel.app` on macOS) without touching `AppData` or the registry. Windows and macOS dual-boot users can place both binaries on one shared drive and share a single ~19 MB `models/`, `dicts/`, and `config.toml` (unknown keys from newer versions are preserved across saves).
 * 🔄 **Manual-Only Check & Fail-Closed In-Place Update**: Strictly no silent background checks. Click *Check for Updates* anytime from the panel or tray to verify `SHA256SUMS.txt` (fail-closed: aborts safely if checksums are missing or unreachable), validate archive paths against traversal, swap the executable/bundle in place, and restart cleanly (preserving all models, dicts, and config) — or open the Release page directly.
 * 🛡️ **Local Security Hardening**: No wildcard CORS; browser cross-site / cross-origin requests are blocked (`Origin` + `Sec-Fetch-Site`), and all `/api/*` management routes require a per-session cryptographically random `X-Koe-Token`. Binds `127.0.0.1` by default; non-loopback hosts (e.g. `0.0.0.0`) require explicit opt-in and an 8+ char API Bearer token.
   - *Trust boundary note*: `SHA256SUMS.txt` protects against transport corruption and tampered mirrors; Release archives also include GitHub Build Provenance Attestations (verifiable via `gh attestation verify`), with zero paid code-signing certificates required.
+
+---
+
+## 🖼️ Screenshots
+
+| Voice Studio (Offline ZH/EN/JA Audition & WAV Export) | Settings, LAN Security & Adaptive Icon Picker |
+| :---: | :---: |
+| ![Voice Studio](assets/screenshot-studio.png) | ![Settings & Icon Picker](assets/screenshot-settings.png) |
 
 ---
 
