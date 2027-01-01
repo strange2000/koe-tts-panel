@@ -1,6 +1,6 @@
 [package]
 name = "koe-tts-panel"
-version = "0.1.13"
+version = "0.1.14"
 edition = "2024"
 license = "Apache-2.0"
 description = "Portable pure-Rust offline multilingual TTS panel & OpenAI/MiMo compatible local server (mili-tts + chibi-tts)"

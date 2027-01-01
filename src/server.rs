@@ -116,11 +116,14 @@ pub fn build_router(state: AppState) -> Router {
         ));
 
     let v1_api = Router::new()
-        .route("/health", get(health))
-        .route("/v1/models", get(list_models))
-        .route("/v1/voices", get(list_voices))
-        .route("/v1/audio/speech", post(openai_speech))
-        .route("/v1/chat/completions", post(mimo_chat_completions))
+        .route("/health", get(health).options(preflight_noop))
+        .route("/v1/models", get(list_models).options(preflight_noop))
+        .route("/v1/voices", get(list_voices).options(preflight_noop))
+        .route("/v1/audio/speech", post(openai_speech).options(preflight_noop))
+        .route(
+            "/v1/chat/completions",
+            post(mimo_chat_completions).options(preflight_noop),
+        )
         .route_layer(middleware::from_fn_with_state(
             state.clone(),
             public_api_guard,
@@ -272,12 +275,65 @@ async fn panel_api_guard(
     next.run(req).await
 }
 
+/// Origins of local desktop apps built on Tauri WebViews (e.g. Pot). Only these fixed app
+/// origins may call the public TTS endpoints (`/v1/*`, `/health`) cross-origin from a WebView.
+/// Browsers never let an ordinary website forge these Origin values, and the panel
+/// management API (`/api/*`) never accepts them.
+///
+/// Why: a WebView's native `fetch` follows Chromium/WebKit rules that always bypass system
+/// proxies for loopback addresses, whereas Tauri's Rust HTTP client may send `127.0.0.1`
+/// requests to Clash/FlClash and get `502 Bad Gateway`. Allowing these origins lets Pot
+/// reach the local server reliably whether a system proxy is on or off.
+pub(crate) const TRUSTED_APP_ORIGINS: [&str; 3] = [
+    "tauri://localhost",
+    "https://tauri.localhost",
+    "http://tauri.localhost",
+];
+
+pub(crate) fn trusted_app_origin(headers: &HeaderMap) -> Option<String> {
+    let origin = headers.get(header::ORIGIN)?.to_str().ok()?;
+    let trimmed = origin.trim().trim_end_matches('/');
+    TRUSTED_APP_ORIGINS
+        .iter()
+        .find(|allowed| allowed.eq_ignore_ascii_case(trimmed))
+        .map(|s| (*s).to_string())
+}
+
+fn apply_app_cors_headers(headers: &mut HeaderMap, origin: &str) {
+    if let Ok(v) = HeaderValue::from_str(origin) {
+        headers.insert(header::ACCESS_CONTROL_ALLOW_ORIGIN, v);
+    }
+    headers.insert(header::VARY, HeaderValue::from_static("Origin"));
+    headers.insert(
+        header::ACCESS_CONTROL_ALLOW_METHODS,
+        HeaderValue::from_static("GET, POST, OPTIONS"),
+    );
+    headers.insert(
+        header::ACCESS_CONTROL_ALLOW_HEADERS,
+        HeaderValue::from_static("content-type, api-key, authorization"),
+    );
+    headers.insert(header::ACCESS_CONTROL_MAX_AGE, HeaderValue::from_static("600"));
+    headers.insert(
+        "access-control-allow-private-network",
+        HeaderValue::from_static("true"),
+    );
+}
+
 async fn public_api_guard(
     State(state): State<AppState>,
     req: Request,
     next: Next,
 ) -> Response {
-    if let Err((code, msg)) = verify_origin_and_fetch_site(req.headers(), &state.bound_addr) {
+    let app_origin = trusted_app_origin(req.headers());
+    if let Some(ref origin) = app_origin {
+        if req.method() == axum::http::Method::OPTIONS {
+            let mut resp = StatusCode::NO_CONTENT.into_response();
+            apply_app_cors_headers(resp.headers_mut(), origin);
+            return resp;
+        }
+    } else if let Err((code, msg)) =
+        verify_origin_and_fetch_site(req.headers(), &state.bound_addr)
+    {
         return json_error(code, msg);
     }
     let path = req.uri().path();
@@ -289,10 +345,23 @@ async fn public_api_guard(
             && let Err((code, msg)) =
                 verify_remote_api_token(req.headers(), &cfg.api_token, &state.panel_token)
         {
-            return json_error(code, msg);
+            let mut resp = json_error(code, msg);
+            if let Some(ref origin) = app_origin {
+                apply_app_cors_headers(resp.headers_mut(), origin);
+            }
+            return resp;
         }
     }
-    next.run(req).await
+    let mut resp = next.run(req).await;
+    if let Some(ref origin) = app_origin {
+        apply_app_cors_headers(resp.headers_mut(), origin);
+    }
+    resp
+}
+
+/// Placeholder for CORS preflight; `public_api_guard` answers trusted app preflights first.
+async fn preflight_noop() -> StatusCode {
+    StatusCode::NO_CONTENT
 }
 
 async fn serve_index(State(state): State<AppState>) -> impl IntoResponse {
@@ -1034,6 +1103,32 @@ mod tests {
         ok.insert("sec-fetch-site", HeaderValue::from_static("same-origin"));
         ok.insert("x-koe-token", HeaderValue::from_str(&token).unwrap());
         assert!(verify_panel_headers(&ok, addr, &token).is_ok());
+    }
+
+    #[test]
+    fn trusted_app_origins_only_match_tauri_webviews() {
+        let mut pot_win = HeaderMap::new();
+        pot_win.insert(header::ORIGIN, HeaderValue::from_static("https://tauri.localhost"));
+        assert_eq!(
+            trusted_app_origin(&pot_win).as_deref(),
+            Some("https://tauri.localhost")
+        );
+
+        let mut pot_mac = HeaderMap::new();
+        pot_mac.insert(header::ORIGIN, HeaderValue::from_static("tauri://localhost"));
+        assert!(trusted_app_origin(&pot_mac).is_some());
+
+        for evil in [
+            "https://evil.example",
+            "https://tauri.localhost.evil.example",
+            "http://localhost:3000",
+            "null",
+        ] {
+            let mut h = HeaderMap::new();
+            h.insert(header::ORIGIN, HeaderValue::from_str(evil).unwrap());
+            assert!(trusted_app_origin(&h).is_none(), "{evil} must not be trusted");
+        }
+        assert!(trusted_app_origin(&HeaderMap::new()).is_none());
     }
 
     #[test]
