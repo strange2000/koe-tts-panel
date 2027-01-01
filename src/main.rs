@@ -8,6 +8,7 @@ mod config;
 mod desktop;
 mod engine;
 mod icons;
+mod mcp;
 mod paths;
 mod registry;
 mod server;
@@ -27,7 +28,7 @@ use crate::engine::EngineManager;
 use crate::paths::AppPaths;
 use crate::registry::{download_models, inspect_engine_statuses};
 use crate::server::{AppState, build_router};
-use crate::wav::{SAMPLE_RATE, encode_wav_from_f32};
+use crate::wav::{SAMPLE_RATE, encode_mp3_from_f32, encode_wav_from_f32};
 
 static LOG_PATH: OnceLock<PathBuf> = OnceLock::new();
 
@@ -86,7 +87,7 @@ enum Command {
         #[arg(long)]
         mirror: Option<String>,
     },
-    /// Synthesize text directly to a local 24 kHz WAV file from CLI
+    /// Synthesize text directly to a local 24 kHz WAV or MP3 file from CLI
     Speak {
         /// Text to synthesize (Chinese, English, mixed, or Japanese)
         text: String,
@@ -96,18 +97,25 @@ enum Command {
         /// Speaking speed multiplier (e.g. 1.0)
         #[arg(short, long)]
         speed: Option<f32>,
-        /// Output WAV file path
+        /// Output format: wav or mp3 (defaults to inferring from output extension)
+        #[arg(short, long)]
+        format: Option<String>,
+        /// Output file path (.wav or .mp3)
         #[arg(short, long, default_value = "output.wav")]
         output: PathBuf,
     },
+    /// Run a local offline Model Context Protocol (MCP) server over stdio
+    Mcp,
     /// Print portable data paths and downloaded model status
     Status,
 }
 
 #[cfg(target_os = "windows")]
 fn attach_parent_console_if_cli() {
-    // Only attach to parent PowerShell/CMD when invoked with CLI arguments.
-    if std::env::args_os().len() > 1 {
+    // Only attach to parent PowerShell/CMD when invoked with CLI arguments,
+    // and never attach for `mcp` so piped stdio JSON-RPC handles remain untouched.
+    let args: Vec<std::ffi::OsString> = std::env::args_os().collect();
+    if args.len() > 1 && !args.iter().any(|a| a.eq_ignore_ascii_case("mcp")) {
         unsafe {
             windows_sys::Win32::System::Console::AttachConsole(
                 windows_sys::Win32::System::Console::ATTACH_PARENT_PROCESS,
@@ -144,31 +152,62 @@ fn main() {
             text,
             voice,
             speed,
+            format,
             output,
         }) => {
             let mgr = EngineManager::new(paths.clone());
             let cancel = AtomicBool::new(false);
             let mut all_samples = Vec::new();
+            let want_mp3 = match format.as_deref().map(|s| s.trim().to_ascii_lowercase()) {
+                Some(ref f) if f == "mp3" => true,
+                Some(ref f) if f == "wav" => false,
+                Some(other) => {
+                    eprintln!("Error: unsupported format '{other}', expected 'wav' or 'mp3'");
+                    std::process::exit(1);
+                }
+                None => output
+                    .extension()
+                    .and_then(|e| e.to_str())
+                    .is_some_and(|e| e.eq_ignore_ascii_case("mp3")),
+            };
             match mgr.synthesize_stream(&text, voice.as_deref(), speed, &cfg, &cancel, |chunk| {
                 all_samples.extend_from_slice(&chunk);
                 Ok(())
             }) {
                 Ok((target, used_voice)) => {
-                    let wav = encode_wav_from_f32(&all_samples, SAMPLE_RATE);
-                    if let Err(e) = std::fs::write(&output, &wav) {
+                    let bytes = if want_mp3 {
+                        match encode_mp3_from_f32(&all_samples, SAMPLE_RATE) {
+                            Ok(mp3) => mp3,
+                            Err(e) => {
+                                eprintln!("MP3 encode error: {e}");
+                                std::process::exit(1);
+                            }
+                        }
+                    } else {
+                        encode_wav_from_f32(&all_samples, SAMPLE_RATE)
+                    };
+                    if let Err(e) = std::fs::write(&output, &bytes) {
                         eprintln!("Failed to write {}: {e}", output.display());
                         std::process::exit(1);
                     }
                     let dur = all_samples.len() as f64 / SAMPLE_RATE as f64;
+                    let fmt_label = if want_mp3 { "mp3" } else { "wav" };
                     println!(
-                        "Wrote {} ({dur:.2}s, engine={target:?}, voice={used_voice})",
-                        output.display()
+                        "Wrote {} ({dur:.2}s, {fmt_label}, {} bytes, engine={target:?}, voice={used_voice})",
+                        output.display(),
+                        bytes.len()
                     );
                 }
                 Err(e) => {
                     eprintln!("Error: {e}");
                     std::process::exit(1);
                 }
+            }
+        }
+        Some(Command::Mcp) => {
+            if let Err(e) = mcp::run_mcp_stdio(paths, cfg) {
+                log_line(&format!("MCP server error: {e}"));
+                std::process::exit(1);
             }
         }
         Some(Command::Status) => {

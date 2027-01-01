@@ -28,7 +28,7 @@ use crate::updater::{
     RELEASES_PAGE_URL, SharedUpdateProgress, UpdateProgress, check_for_updates,
     download_and_install_update, expected_asset_name,
 };
-use crate::wav::{SAMPLE_RATE, encode_wav_from_f32, f32_to_pcm16_le};
+use crate::wav::{SAMPLE_RATE, encode_mp3_from_f32, encode_wav_from_f32, f32_to_pcm16_le};
 
 const INDEX_HTML: &str = include_str!("ui/index.html");
 
@@ -509,11 +509,14 @@ async fn openai_speech(
     let engines = Arc::clone(&state.engines);
     let voice = req.voice.clone();
     let speed = req.speed;
-    let want_pcm = req
+    let resp_fmt = req
         .response_format
         .as_deref()
-        .map(|f| f.eq_ignore_ascii_case("pcm"))
-        .unwrap_or(false);
+        .unwrap_or("wav")
+        .trim()
+        .to_ascii_lowercase();
+    let want_pcm = resp_fmt == "pcm";
+    let want_mp3 = resp_fmt == "mp3";
 
     let result = tokio::task::spawn_blocking(move || {
         let cancel = AtomicBool::new(false);
@@ -525,6 +528,8 @@ async fn openai_speech(
             })?;
         let bytes = if want_pcm {
             f32_to_pcm16_le(&all_samples)
+        } else if want_mp3 {
+            encode_mp3_from_f32(&all_samples, SAMPLE_RATE)?
         } else {
             encode_wav_from_f32(&all_samples, SAMPLE_RATE)
         };
@@ -535,7 +540,13 @@ async fn openai_speech(
     match result {
         Ok(Ok((bytes, target, used_voice))) => {
             let mut headers = HeaderMap::new();
-            let ct = if want_pcm { "audio/pcm" } else { "audio/wav" };
+            let ct = if want_pcm {
+                "audio/pcm"
+            } else if want_mp3 {
+                "audio/mpeg"
+            } else {
+                "audio/wav"
+            };
             headers.insert(header::CONTENT_TYPE, HeaderValue::from_static(ct));
             if let Ok(v) = HeaderValue::from_str(route_name(target)) {
                 headers.insert("x-koe-engine", v);
@@ -694,6 +705,14 @@ async fn mimo_chat_completions(
 
     // Non-streaming JSON mode (dsh-mimo-speak audition/file, pot-mimo-tts, bob-mimo-tts)
     let want_pcm = format.eq_ignore_ascii_case("pcm");
+    let want_mp3 = format.eq_ignore_ascii_case("mp3");
+    let out_fmt = if want_pcm {
+        "pcm"
+    } else if want_mp3 {
+        "mp3"
+    } else {
+        "wav"
+    };
     let speed = req.speed;
     let result = tokio::task::spawn_blocking(move || {
         let cancel = AtomicBool::new(false);
@@ -711,6 +730,8 @@ async fn mimo_chat_completions(
         )?;
         let bytes = if want_pcm {
             f32_to_pcm16_le(&all_samples)
+        } else if want_mp3 {
+            encode_mp3_from_f32(&all_samples, SAMPLE_RATE)?
         } else {
             encode_wav_from_f32(&all_samples, SAMPLE_RATE)
         };
@@ -731,7 +752,7 @@ async fn mimo_chat_completions(
                 "message": {
                     "role": "assistant",
                     "content": null,
-                    "audio": { "data": b64 }
+                    "audio": { "data": b64, "format": out_fmt }
                 },
                 "finish_reason": "stop"
             }]
@@ -749,6 +770,7 @@ struct PanelSynthRequest {
     text: String,
     voice: Option<String>,
     speed: Option<f32>,
+    format: Option<String>,
 }
 
 async fn panel_synthesize(
@@ -759,6 +781,10 @@ async fn panel_synthesize(
     if text.is_empty() {
         return json_error(StatusCode::BAD_REQUEST, "请输入要合成的文本");
     }
+    let want_mp3 = req
+        .format
+        .as_deref()
+        .is_some_and(|f| f.trim().eq_ignore_ascii_case("mp3"));
     let cfg = state.config.read().await.clone();
     let engines = Arc::clone(&state.engines);
     let voice = req.voice.clone();
@@ -774,17 +800,24 @@ async fn panel_synthesize(
                 Ok(())
             })?;
         let audio_ms = ((all_samples.len() as f64) / (SAMPLE_RATE as f64) * 1000.0).round() as u64;
-        let wav = encode_wav_from_f32(&all_samples, SAMPLE_RATE);
-        Ok::<_, String>((wav, audio_ms, target, used_voice))
+        let bytes = if want_mp3 {
+            encode_mp3_from_f32(&all_samples, SAMPLE_RATE)?
+        } else {
+            encode_wav_from_f32(&all_samples, SAMPLE_RATE)
+        };
+        Ok::<_, String>((bytes, audio_ms, target, used_voice))
     })
     .await;
 
     let elapsed_ms = started.elapsed().as_millis().max(1) as u64;
     match result {
-        Ok(Ok((wav, audio_ms, target, used_voice))) => {
+        Ok(Ok((bytes, audio_ms, target, used_voice))) => {
             let rtf = (audio_ms as f64) / (elapsed_ms as f64);
             let mut headers = HeaderMap::new();
-            headers.insert(header::CONTENT_TYPE, HeaderValue::from_static("audio/wav"));
+            headers.insert(
+                header::CONTENT_TYPE,
+                HeaderValue::from_static(if want_mp3 { "audio/mpeg" } else { "audio/wav" }),
+            );
             headers.insert(
                 "x-koe-latency-ms",
                 HeaderValue::from_str(&elapsed_ms.to_string()).unwrap(),
@@ -804,7 +837,7 @@ async fn panel_synthesize(
             if let Ok(v) = HeaderValue::from_str(&used_voice) {
                 headers.insert("x-koe-voice", v);
             }
-            (StatusCode::OK, headers, wav).into_response()
+            (StatusCode::OK, headers, bytes).into_response()
         }
         Ok(Err(msg)) => json_error(StatusCode::BAD_REQUEST, &msg),
         Err(e) => json_error(StatusCode::INTERNAL_SERVER_ERROR, &format!("worker error: {e}")),

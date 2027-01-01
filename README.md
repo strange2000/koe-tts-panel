@@ -13,7 +13,7 @@
 
 <p align="center">
   <a href="LICENSE"><img alt="License Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-3fb950?style=flat-square"></a>
-  <a href="https://github.com/strange2000/koe-tts-panel/releases"><img alt="Version 0.1.16" src="https://img.shields.io/badge/version-0.1.16-d29922?style=flat-square"></a>
+  <a href="https://github.com/strange2000/koe-tts-panel/releases"><img alt="Version 0.2.0" src="https://img.shields.io/badge/version-0.2.0-d29922?style=flat-square"></a>
   <img alt="Pure Rust" src="https://img.shields.io/badge/pure-Rust-f97316?style=flat-square">
   <img alt="Languages ZH EN JA" src="https://img.shields.io/badge/languages-ZH%20%C2%B7%20EN%20%C2%B7%20JA-2f81f7?style=flat-square">
   <img alt="API OpenAI + MiMo" src="https://img.shields.io/badge/API-OpenAI%20%2B%20MiMo-8b5cf6?style=flat-square">
@@ -38,7 +38,7 @@
 | 内置引擎 | **`mili-tts` v0.3**（中文 + 英文，5.1 MB 底座 + 126 KB/音色）+ **`chibi-tts`**（日语，按需懒加载） |
 | 桌面界面 | Windows **WinUI 3 + 原生 Mica 材质** 侧栏与任务栏托盘（Win10 自动优雅降级，无黑框）；macOS **Apple HIG + 原生毛玻璃（Vibrancy）** 侧栏与顶部菜单栏（无 Dock 图标）；浏览器访问提供**简洁现代通用 Web 界面** |
 | 后台占用 | 关窗即销毁 WebView，静默常驻约 **80 MB 内存、0% CPU**；纯 CPU 合成 **17–30× 实时**（24 kHz 单声道） |
-| 兼容协议 | **OpenAI TTS**（`/v1/audio/speech`）+ **MiMo TTS**（`/v1/chat/completions`，支持非流式 WAV 与 `stream: true` 逐句 SSE PCM 流式播报） |
+| 兼容协议 | **OpenAI TTS**（`/v1/audio/speech`，支持 `wav`/`mp3`/`pcm`）+ **MiMo TTS**（`/v1/chat/completions`，非流式 WAV/MP3 + `stream: true` 逐句 SSE PCM）+ **MCP Server**（`koe-tts-panel mcp` stdio） |
 | 开源协议 | Apache-2.0（代码与默认模型均可商用） |
 
 | 姊妹 / 推荐配套项目 | 用途 | 链接 |
@@ -161,13 +161,30 @@ koe-tts-panel status
 # 命令行下载并校验模型（可指定 all / mili / chibi 与国内镜像）
 koe-tts-panel download all --mirror https://hf-mirror.com
 
-# 一行命令直接把文字合成为 24 kHz WAV
+# 一行命令直接把文字合成为 24 kHz WAV 或纯 Rust 编码的 MP3
 koe-tts-panel speak "你好，欢迎使用 Koe TTS Panel！" -o hello.wav
-koe-tts-panel speak "こんにちは、ローカル音声合成のテストです。" --voice mio -o ja.wav
+koe-tts-panel speak "你好，这是纯 Rust 编码的 MP3！" -o hello.mp3
+koe-tts-panel speak "こんにちは、ローカル音声合成のテストです。" --voice mio -o ja.mp3
+
+# 作为本地离线 MCP Server 接入 Claude Desktop / Cursor / Windsurf / Antigravity
+koe-tts-panel mcp
 
 # 指定自定义数据目录并以后台无头模式运行
 koe-tts-panel --data-dir "D:\MyTTSData" serve --headless --port 18765
 ```
+
+> **MCP 配置示例**（Claude Desktop / Cursor / Windsurf / Antigravity）：
+> ```json
+> {
+>   "mcpServers": {
+>     "koe-tts": {
+>       "command": "koe-tts-panel",
+>       "args": ["mcp"]
+>     }
+>   }
+> }
+> ```
+> 暴露 `list_voices` 与 `synthesize_speech`（支持 `wav`/`mp3`、保存路径、本机直接朗读 `play: true` 及可选 Base64 返回）。
 
 ---
 
@@ -176,8 +193,8 @@ koe-tts-panel --data-dir "D:\MyTTSData" serve --headless --port 18765
 | 端点 | 方法 | 说明 |
 |---|---|---|
 | `/` | `GET` | 内置控制面板（支持 `?ui=macos` / `?ui=winui` / 默认通用 Web） |
-| `/v1/audio/speech` | `POST` | OpenAI TTS 兼容接口（支持 `wav` / `pcm`、`speed`、内置 `alloy`/`nova` 等映射） |
-| `/v1/chat/completions` | `POST` | MiMo TTS 兼容接口（非流式 Base64 WAV + `stream: true` 逐句 SSE 24 kHz PCM） |
+| `/v1/audio/speech` | `POST` | OpenAI TTS 兼容接口（支持 `wav` / `mp3` / `pcm`、`speed`、内置 `alloy`/`nova` 等映射） |
+| `/v1/chat/completions` | `POST` | MiMo TTS 兼容接口（非流式 Base64 WAV/MP3 + `stream: true` 逐句 SSE 24 kHz PCM） |
 | `/v1/models` | `GET` | 标准模型列表 |
 | `/v1/voices` | `GET` | 已加载音色列表与别名映射 |
 | `/health` | `GET` | 服务状态、数据目录、引擎加载与模型下载进度 |
@@ -220,7 +237,8 @@ koe-tts-panel --data-dir "D:\MyTTSData" serve --headless --port 18765
 ## 🗺️ 路线图
 
 * [x] **v0.1.0**：`mili-tts`（中英双语 + 126 KB 音色自动扫描 + 运行时词典）+ `chibi-tts`（日语懒加载 + 重音词典）、OpenAI & MiMo 双协议、WinUI 3 / macOS HIG / Web 三套界面、托盘/菜单栏、四平台云端发版
-* [ ] **v0.2.0**：MP3/Opus 导出、MCP Server 子命令（`koe-tts-panel mcp`）、SRT 字幕批量配音、同系 `luroufan-tts`（台湾国语）及 ONNX 可选引擎扩展（KittenTTS / Piper / Kokoro）
+* [x] **v0.2.0**：纯 Rust MP3 编码导出与 OpenAI/MiMo `mp3` 响应支持、内置离线 MCP Server 子命令（`koe-tts-panel mcp`）
+* [ ] **v0.3.0**：SRT 字幕批量配音、Opus 导出、同系 `luroufan-tts`（台湾国语）及 ONNX 可选引擎扩展（KittenTTS / Piper / Kokoro）
 
 ---
 

@@ -13,7 +13,7 @@
 
 <p align="center">
   <a href="LICENSE"><img alt="License Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-3fb950?style=flat-square"></a>
-  <a href="https://github.com/strange2000/koe-tts-panel/releases"><img alt="Version 0.1.16" src="https://img.shields.io/badge/version-0.1.16-d29922?style=flat-square"></a>
+  <a href="https://github.com/strange2000/koe-tts-panel/releases"><img alt="Version 0.2.0" src="https://img.shields.io/badge/version-0.2.0-d29922?style=flat-square"></a>
   <img alt="Pure Rust" src="https://img.shields.io/badge/pure-Rust-f97316?style=flat-square">
   <img alt="Languages ZH EN JA" src="https://img.shields.io/badge/languages-ZH%20%C2%B7%20EN%20%C2%B7%20JA-2f81f7?style=flat-square">
   <img alt="API OpenAI + MiMo" src="https://img.shields.io/badge/API-OpenAI%20%2B%20MiMo-8b5cf6?style=flat-square">
@@ -38,7 +38,7 @@ Double-click and start speaking — no terminal setup, no GPU, no cloud APIs. Us
 | Bundled Engines | **`mili-tts` v0.3** (Mandarin + English, 5.1 MB trunk + 126 KB/voice) + **`chibi-tts`** (Japanese, lazy-loaded on demand) |
 | UI Surfaces | **WinUI 3 + native Windows 11 Mica** sidebar & system tray (clean opaque fallback on Win10, no console); **Apple HIG + native Sidebar Vibrancy** frosted glass & menu bar (`LSUIElement`, no Dock icon) on macOS; clean universal **Web UI** in any browser |
 | Footprint | Destroys WebView when closed to tray (~**80 MB idle RAM**, **0% CPU**); **17–30× real-time** on 1 CPU core (24 kHz mono) |
-| Protocols | **OpenAI TTS** (`POST /v1/audio/speech`) + **MiMo TTS** (`POST /v1/chat/completions`, both WAV and `stream: true` sentence-level SSE PCM) |
+| Protocols | **OpenAI TTS** (`POST /v1/audio/speech`, `wav`/`mp3`/`pcm`) + **MiMo TTS** (`POST /v1/chat/completions`, WAV/MP3 + `stream: true` SSE PCM) + **MCP Server** (`koe-tts-panel mcp` stdio) |
 | License | Apache-2.0 (code & default models commercially usable) |
 
 | Companion / Sister Projects | Role | Repository |
@@ -161,13 +161,30 @@ koe-tts-panel status
 # Download and SHA-256 verify models (all | mili | chibi)
 koe-tts-panel download all --mirror https://hf-mirror.com
 
-# Synthesize text directly to a 24 kHz WAV file
+# Synthesize text directly to a 24 kHz WAV or pure-Rust MP3 file
 koe-tts-panel speak "Hello from Koe TTS Panel!" -o hello.wav
-koe-tts-panel speak "こんにちは、ローカル音声合成のテストです。" --voice mio -o ja.wav
+koe-tts-panel speak "Hello in compact MP3!" -o hello.mp3
+koe-tts-panel speak "こんにちは、ローカル音声合成のテストです。" --voice mio -o ja.mp3
+
+# Run as a local offline MCP Server (Claude Desktop / Cursor / Windsurf / Antigravity)
+koe-tts-panel mcp
 
 # Run headless with a custom data directory
 koe-tts-panel --data-dir ./my-tts-data serve --headless --port 18765
 ```
+
+> **MCP Config Example** (Claude Desktop / Cursor / Windsurf / Antigravity):
+> ```json
+> {
+>   "mcpServers": {
+>     "koe-tts": {
+>       "command": "koe-tts-panel",
+>       "args": ["mcp"]
+>     }
+>   }
+> }
+> ```
+> Exposes `list_voices` and `synthesize_speech` (`wav`/`mp3`, custom save path, optional direct host playback `play: true`, and optional base64 output).
 
 ---
 
@@ -176,8 +193,8 @@ koe-tts-panel --data-dir ./my-tts-data serve --headless --port 18765
 | Endpoint | Method | Description |
 |---|---|---|
 | `/` | `GET` | Built-in control panel (`?ui=macos` / `?ui=winui` / default Web) |
-| `/v1/audio/speech` | `POST` | OpenAI-compatible TTS (`wav` / `pcm`, `speed`, default `alloy`/`nova` alias mapping) |
-| `/v1/chat/completions` | `POST` | MiMo-compatible TTS (non-streaming Base64 WAV + `stream: true` SSE 24 kHz PCM) |
+| `/v1/audio/speech` | `POST` | OpenAI-compatible TTS (`wav` / `mp3` / `pcm`, `speed`, default `alloy`/`nova` alias mapping) |
+| `/v1/chat/completions` | `POST` | MiMo-compatible TTS (non-streaming Base64 WAV/MP3 + `stream: true` SSE 24 kHz PCM) |
 | `/v1/models` | `GET` | Standard OpenAI model list |
 | `/v1/voices` | `GET` | Loaded voices and alias mappings |
 | `/health` | `GET` | Service status, data path, engine state, and download progress |
@@ -220,7 +237,8 @@ koe-tts-panel --data-dir ./my-tts-data serve --headless --port 18765
 ## 🗺️ Roadmap
 
 * [x] **v0.1.0**: `mili-tts` (ZH/EN + 126 KB voice auto-scan + runtime dicts) + `chibi-tts` (lazy JA + accent dict), OpenAI & MiMo dual APIs, WinUI 3 / macOS HIG / Web UIs, tray/menu bar, four-platform cloud releases
-* [ ] **v0.2.0**: MP3/Opus export, MCP server subcommand (`koe-tts-panel mcp`), batch SRT dubbing, `luroufan-tts` (Taiwan Mandarin), and optional ONNX engines (KittenTTS / Piper / Kokoro)
+* [x] **v0.2.0**: Pure-Rust MP3 export & OpenAI/MiMo `mp3` support, built-in offline MCP server (`koe-tts-panel mcp`)
+* [ ] **v0.3.0**: Batch SRT dubbing, Opus export, `luroufan-tts` (Taiwan Mandarin), and optional ONNX engines (KittenTTS / Piper / Kokoro)
 
 ---
 

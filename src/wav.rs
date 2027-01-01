@@ -65,3 +65,60 @@ pub fn encode_wav_from_f32(samples: &[f32], sample_rate: u32) -> Vec<u8> {
     let pcm = f32_to_pcm16_le(samples);
     encode_wav_from_pcm16(&pcm, sample_rate)
 }
+
+/// Encodes normalized mono `[-1.0, 1.0]` f32 samples into an MPEG-1/2 Layer III (MP3) byte stream
+/// using pure-Rust `rusty_mp3` (96 kbps CBR mono at 24 kHz, ~4x smaller than 16-bit WAV).
+pub fn encode_mp3_from_f32(samples: &[f32], sample_rate: u32) -> Result<Vec<u8>, String> {
+    if samples.is_empty() {
+        return Err("cannot encode empty audio to MP3".to_string());
+    }
+    let mut encoder = rusty_mp3::Mp3Encoder::new(rusty_mp3::Mp3EncoderConfig {
+        bitrate_kbps: 96,
+        vbr_quality: None,
+    });
+    encoder
+        .push_pcm_f32(samples, 1, sample_rate)
+        .map_err(|e| format!("MP3 encode failed: {e:?}"))?;
+    encoder.finish();
+    let mut mp3 = Vec::new();
+    while let Ok(packet) = encoder.next_packet() {
+        mp3.extend_from_slice(&packet);
+    }
+    if mp3.is_empty() {
+        return Err("MP3 encoder produced zero bytes".to_string());
+    }
+    Ok(mp3)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn mp3_encoder_produces_compact_decodable_mpeg2_at_24khz() {
+        let len = (SAMPLE_RATE as usize) / 2; // 0.5 s
+        let pcm: Vec<f32> = (0..len)
+            .map(|i| 0.4 * (2.0 * std::f32::consts::PI * 440.0 * i as f32 / SAMPLE_RATE as f32).sin())
+            .collect();
+        let wav = encode_wav_from_f32(&pcm, SAMPLE_RATE);
+        let mp3 = encode_mp3_from_f32(&pcm, SAMPLE_RATE).expect("encode 24 kHz mono MP3");
+        assert!(!mp3.is_empty());
+        assert!(
+            mp3.len() < wav.len() / 2,
+            "expected MP3 ({}) to be much smaller than WAV ({})",
+            mp3.len(),
+            wav.len()
+        );
+
+        let mut decoder = rusty_mp3::Mp3Decoder::new();
+        decoder.push(&mp3);
+        decoder.flush();
+        let mut decoded_frames = 0usize;
+        while let Ok(frame) = decoder.next_frame() {
+            assert_eq!(frame.sample_rate, SAMPLE_RATE);
+            assert_eq!(frame.channels, 1);
+            decoded_frames += 1;
+        }
+        assert!(decoded_frames > 0, "decoded MP3 must yield at least one frame");
+    }
+}

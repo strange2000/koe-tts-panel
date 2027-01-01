@@ -1053,6 +1053,7 @@
 
             <div style="margin-left:auto;display:flex;gap:8px;">
               <button class="btn" id="btn-export" disabled onclick="exportLastWav()">导出 WAV</button>
+              <button class="btn" id="btn-export-mp3" onclick="exportAsMp3()">导出 MP3</button>
               <button class="btn btn-primary" id="btn-synth" onclick="runSynthesize()">合成并试听</button>
             </div>
           </div>
@@ -1378,6 +1379,22 @@
         </div>
 
         <div class="card">
+          <div class="card-title"><span>MCP Server（<code>koe-tts-panel mcp</code>）</span> <span class="badge ok">Claude Desktop / Cursor / Windsurf / Antigravity</span></div>
+          <p class="row-hint" style="margin-bottom:10px;">无需后台启动 HTTP 服务，将下面配置加入 AI 客户端的 MCP 配置文件（把路径替换为本机 <code>koe-tts-panel</code> 可执行文件路径），即可让 AI 直接调用 <code>list_voices</code> 与 <code>synthesize_speech</code>（支持 WAV / MP3 输出与本机播放）：</p>
+          <div class="code-box" style="align-items:flex-start;">
+            <pre id="mcp-config-snippet" style="margin:0;white-space:pre-wrap;font-family:inherit;font-size:12px;">{
+  "mcpServers": {
+    "koe-tts": {
+      "command": "koe-tts-panel",
+      "args": ["mcp"]
+    }
+  }
+}</pre>
+            <button class="btn btn-sm" onclick="copyTextById('mcp-config-snippet')">复制</button>
+          </div>
+        </div>
+
+        <div class="card">
           <div class="card-title">相关项目与上游开源引擎</div>
           <p class="row-hint" style="margin-bottom:6px;">本项目及内置模型全部采用 Apache-2.0 协议，个人与商业项目均可免费使用：</p>
           <div class="link-row">
@@ -1642,6 +1659,43 @@
     a.href = lastWavUrl;
     a.download = "koe-tts-" + Date.now() + ".wav";
     a.click();
+  };
+
+  window.exportAsMp3 = async function() {
+    const text = document.getElementById("studio-text").value.trim();
+    if (!text) return toast("请输入要合成的文本", true);
+    const btn = document.getElementById("btn-export-mp3");
+    btn.disabled = true;
+    btn.textContent = "编码 MP3...";
+    try {
+      const resp = await fetch("/api/synthesize", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          text,
+          voice: document.getElementById("studio-voice").value,
+          speed: parseFloat(speedSlider.value),
+          format: "mp3"
+        })
+      });
+      if (!resp.ok) {
+        const err = await resp.json().catch(() => ({}));
+        throw new Error(err?.error?.message || ("HTTP " + resp.status));
+      }
+      const blob = await resp.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "koe-tts-" + Date.now() + ".mp3";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+      toast(`已导出 MP3 (${(blob.size / 1024).toFixed(1)} KB)`);
+    } catch (e) {
+      toast("导出 MP3 失败: " + e.message, true);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "导出 MP3";
+    }
   };
 
   window.refreshModels = async function() {
