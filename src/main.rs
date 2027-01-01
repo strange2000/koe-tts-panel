@@ -241,8 +241,11 @@ fn run_server(
         .unwrap_or_else(|_| bind_addr.clone());
     let base_url = format!("http://{actual_addr}");
 
-    let any_ready = inspect_engine_statuses(&paths).iter().any(|s| s.ready);
-    let open_immediately = !no_window && (cfg.open_on_start || !any_ready || wait_after_update);
+    #[cfg(all(feature = "desktop", any(target_os = "windows", target_os = "macos")))]
+    let open_immediately = {
+        let any_ready = inspect_engine_statuses(&paths).iter().any(|s| s.ready);
+        !no_window && (cfg.open_on_start || !any_ready || wait_after_update)
+    };
 
     let state = AppState::new(paths.clone(), cfg, actual_addr.clone());
     let router = build_router(state.clone());

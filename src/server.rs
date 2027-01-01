@@ -8,10 +8,11 @@ use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::middleware::{self, Next};
 use axum::response::sse::{Event, KeepAlive, Sse};
 use axum::response::{Html, IntoResponse, Response};
-use axum::routing::{delete, get, post, put};
+use axum::routing::{delete, get, post};
 use axum::{Json, Router};
 use base64::Engine as _;
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 use tokio::sync::RwLock;
 use tokio_stream::wrappers::ReceiverStream;
 
@@ -140,8 +141,7 @@ fn generate_panel_token() -> String {
             .unwrap_or(0);
         let pid = std::process::id();
         let fallback = format!("koe-fallback-{now}-{pid}");
-        let digest = sha2::Digest::finalize(sha2::Sha256::new_with_prefix(fallback.as_bytes()));
-        return hex::encode(digest);
+        return hex::encode(Sha256::digest(fallback.as_bytes()));
     }
     hex::encode(bytes)
 }

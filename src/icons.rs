@@ -159,6 +159,7 @@ pub fn build_tray_icon(tray_mode: &str, tray_is_dark: bool) -> Result<(tray_icon
             } else {
                 MONO_DAY_32_PNG
             };
+            #[allow(unused_mut)]
             let (mut rgba, w, h) = decode_png_rgba(src)?;
             #[cfg(target_os = "windows")]
             if tray_is_dark {
