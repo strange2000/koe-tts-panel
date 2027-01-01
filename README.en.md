@@ -13,7 +13,7 @@
 
 <p align="center">
   <a href="LICENSE"><img alt="License Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-3fb950?style=flat-square"></a>
-  <a href="https://github.com/strange2000/koe-tts-panel/releases"><img alt="Version 0.1.1" src="https://img.shields.io/badge/version-0.1.1-d29922?style=flat-square"></a>
+  <a href="https://github.com/strange2000/koe-tts-panel/releases"><img alt="Version 0.1.2" src="https://img.shields.io/badge/version-0.1.2-d29922?style=flat-square"></a>
   <img alt="Pure Rust" src="https://img.shields.io/badge/pure-Rust-f97316?style=flat-square">
   <img alt="Languages ZH EN JA" src="https://img.shields.io/badge/languages-ZH%20%C2%B7%20EN%20%C2%B7%20JA-2f81f7?style=flat-square">
   <img alt="API OpenAI + MiMo" src="https://img.shields.io/badge/API-OpenAI%20%2B%20MiMo-8b5cf6?style=flat-square">
@@ -71,7 +71,7 @@ Grab the archive for your OS from [Releases](https://github.com/strange2000/koe-
 | 🪟 **Windows x64** | `koe-tts-panel-windows-x64.zip` | ~6.5 MB | Extract and double-click `koe-tts-panel.exe` |
 | 🍎 **macOS Intel (`x86_64`)** | `koe-tts-panel-macos-x64-intel.zip` | ~6.4 MB | Extract `KoeTTSPanel.app` |
 | 🍎 **macOS Apple Silicon (`arm64`)** | `koe-tts-panel-macos-arm64.zip` | ~6.2 MB | Extract `KoeTTSPanel.app` |
-| 🐧 **Linux x64 (Headless)** | `koe-tts-panel-linux-x64-headless.tar.gz` | ~6.1 MB | Zero GTK deps; open panel in browser |
+| 🐧 **Linux x64 (Desktop & Server)** | `koe-tts-panel-linux-x64-headless.tar.gz` | ~6.2 MB | Zero GTK deps; auto-opens browser on X11/Wayland, includes `.desktop` launcher script |
 
 ### 2. First-Launch Clearance (No Paid Certificates)
 
@@ -79,6 +79,10 @@ Grab the archive for your OS from [Releases](https://github.com/strange2000/koe-
 * **macOS**: Remove the browser quarantine attribute once before opening:
   ```bash
   xattr -dr com.apple.quarantine KoeTTSPanel.app
+  ```
+* **Linux Desktop (GNOME / KDE / XFCE)**: Run `./koe-tts-panel` (auto-opens the panel on X11 & Wayland), or register the app icon into your desktop menu (no root needed):
+  ```bash
+  ./install-desktop.sh
   ```
 
 ### 3. Download Models & Speak

@@ -256,10 +256,11 @@ fn run_server(
         return;
     }
 
-    // Headless / Linux mode
+    // Headless / Linux mode (supports both X11 and Wayland desktop sessions)
     let _ = headless;
-    if open_browser || (!no_window && cfg!(target_os = "linux") && std::env::var("DISPLAY").is_ok())
-    {
+    let has_linux_gui = cfg!(target_os = "linux")
+        && (std::env::var_os("DISPLAY").is_some() || std::env::var_os("WAYLAND_DISPLAY").is_some());
+    if open_browser || (!no_window && has_linux_gui) {
         let _ = open::that(&base_url);
     }
 

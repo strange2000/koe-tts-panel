@@ -6,7 +6,7 @@ use std::time::Duration;
 use tao::dpi::LogicalSize;
 use tao::event::{Event, WindowEvent};
 use tao::event_loop::{ControlFlow, EventLoopBuilder};
-use tao::window::{Window, WindowBuilder};
+use tao::window::{Theme, Window, WindowBuilder};
 use tray_icon::menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu};
 use tray_icon::TrayIconBuilder;
 #[cfg(target_os = "windows")]
@@ -213,6 +213,7 @@ pub fn run_desktop_shell(
                     let _ = is_template;
                 }
                 if let Some((ref win, _)) = active_panel {
+                    win.set_theme(Some(if app_dark { Theme::Dark } else { Theme::Light }));
                     if let Ok(win_icon) = build_window_icon(&cfg.app_icon_theme, app_dark) {
                         win.set_window_icon(Some(win_icon));
                     }
@@ -376,13 +377,15 @@ fn build_panel_window(
     target: &tao::event_loop::EventLoopWindowTarget<UserEvent>,
     app_icon_theme: &str,
 ) -> Result<Window, String> {
+    let app_dark = system_app_is_dark();
     #[allow(unused_mut)]
     let mut wb = WindowBuilder::new()
         .with_title("Koe TTS Panel")
+        .with_theme(Some(if app_dark { Theme::Dark } else { Theme::Light }))
         .with_inner_size(LogicalSize::new(980.0, 680.0))
         .with_min_inner_size(LogicalSize::new(760.0, 520.0));
 
-    if let Ok(icon) = build_window_icon(app_icon_theme, system_app_is_dark()) {
+    if let Ok(icon) = build_window_icon(app_icon_theme, app_dark) {
         wb = wb.with_window_icon(Some(icon));
     }
 

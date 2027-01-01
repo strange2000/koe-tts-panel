@@ -99,7 +99,10 @@ jobs:
         run: |
           mkdir -p dist
           cp "target/${{ matrix.target }}/release/koe-tts-panel" "dist/koe-tts-panel"
-          chmod +x "dist/koe-tts-panel"
+          cp "assets/icons/icon-light-256.png" "dist/koe-tts-panel.png"
+          cp "assets/linux/install-desktop.sh" "dist/install-desktop.sh"
+          cp "assets/linux/uninstall-desktop.sh" "dist/uninstall-desktop.sh"
+          chmod +x "dist/koe-tts-panel" "dist/install-desktop.sh" "dist/uninstall-desktop.sh"
           cp LICENSE NOTICE README.md README.en.md dist/
           tar -czf "${{ matrix.archive }}" -C dist .
 

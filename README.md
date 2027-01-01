@@ -13,7 +13,7 @@
 
 <p align="center">
   <a href="LICENSE"><img alt="License Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-3fb950?style=flat-square"></a>
-  <a href="https://github.com/strange2000/koe-tts-panel/releases"><img alt="Version 0.1.1" src="https://img.shields.io/badge/version-0.1.1-d29922?style=flat-square"></a>
+  <a href="https://github.com/strange2000/koe-tts-panel/releases"><img alt="Version 0.1.2" src="https://img.shields.io/badge/version-0.1.2-d29922?style=flat-square"></a>
   <img alt="Pure Rust" src="https://img.shields.io/badge/pure-Rust-f97316?style=flat-square">
   <img alt="Languages ZH EN JA" src="https://img.shields.io/badge/languages-ZH%20%C2%B7%20EN%20%C2%B7%20JA-2f81f7?style=flat-square">
   <img alt="API OpenAI + MiMo" src="https://img.shields.io/badge/API-OpenAI%20%2B%20MiMo-8b5cf6?style=flat-square">
@@ -71,7 +71,7 @@
 | 🪟 **Windows x64** | `koe-tts-panel-windows-x64.zip` | ~6.5 MB | 解压双击 `koe-tts-panel.exe` |
 | 🍎 **macOS Intel (`x86_64`)** | `koe-tts-panel-macos-x64-intel.zip` | ~6.4 MB | 解压得 `KoeTTSPanel.app` |
 | 🍎 **macOS Apple Silicon (`arm64`)** | `koe-tts-panel-macos-arm64.zip` | ~6.2 MB | 解压得 `KoeTTSPanel.app` |
-| 🐧 **Linux x64（无头版）** | `koe-tts-panel-linux-x64-headless.tar.gz` | ~6.1 MB | 零 GTK 依赖，浏览器打开面板 |
+| 🐧 **Linux x64（桌面 & 服务器通用）** | `koe-tts-panel-linux-x64-headless.tar.gz` | ~6.2 MB | 零 GTK 依赖；X11/Wayland 自动弹浏览器，附带 `.desktop` 图标注册脚本 |
 
 ### 2. 首次启动放行（无需任何付费证书）
 
@@ -79,6 +79,10 @@
 * **macOS**：因未购买付费开发者证书，下载解压后在终端去掉一次浏览器隔离标记即可双击打开：
   ```bash
   xattr -dr com.apple.quarantine KoeTTSPanel.app
+  ```
+* **Linux 桌面（GNOME / KDE / XFCE）**：解压后可直接运行 `./koe-tts-panel`（X11/Wayland 会自动打开浏览器面板）；想把应用图标放进桌面程序菜单，只需运行一次免 root 脚本：
+  ```bash
+  ./install-desktop.sh
   ```
 
 ### 3. 一键下载模型并试听
