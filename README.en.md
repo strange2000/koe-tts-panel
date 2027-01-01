@@ -66,9 +66,19 @@ Double-click and start speaking — no terminal setup, no GPU, no cloud APIs. Us
 
 ## 🖼️ Screenshots
 
+### 🪟 Windows 11 Native Desktop (WinUI 3 + Mica Sidebar)
+
 | Voice Studio (Offline ZH/EN/JA Audition & WAV Export) | Settings, LAN Security & Adaptive Icon Picker |
 | :---: | :---: |
-| ![Voice Studio](assets/screenshot-studio.png) | ![Settings & Icon Picker](assets/screenshot-settings.png) |
+| ![Windows Voice Studio](assets/screenshot-windows-studio.png) | ![Windows Settings & Icon Picker](assets/screenshot-windows-settings.jpg) |
+
+### 🌐 Universal Web Panel (Browser / Linux Headless)
+
+| Web Voice Studio | Web Settings & Icon Picker |
+| :---: | :---: |
+| ![Web Voice Studio](assets/screenshot-studio.png) | ![Web Settings & Icon Picker](assets/screenshot-settings.png) |
+
+> 🍎 macOS uses Apple HIG + native Sidebar Vibrancy frosted glass and menu-bar controls; native macOS screenshots will be added after on-device verification.
 
 ---
 

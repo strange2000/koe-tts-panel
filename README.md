@@ -66,9 +66,19 @@
 
 ## 🖼️ 界面预览
 
+### 🪟 Windows 11 原生桌面端（WinUI 3 + Mica 云母侧栏）
+
 | 配音台（中/英/日离线试听 & WAV 导出） | 设置、局域网安全开关与自适应图标选择 |
 | :---: | :---: |
-| ![配音台界面](assets/screenshot-studio.png) | ![设置与图标选择界面](assets/screenshot-settings.png) |
+| ![Windows 配音台界面](assets/screenshot-windows-studio.png) | ![Windows 设置与图标选择界面](assets/screenshot-windows-settings.jpg) |
+
+### 🌐 通用 Web 控制面板（浏览器 / Linux 无头模式）
+
+| Web 配音台 | Web 设置与图标选择 |
+| :---: | :---: |
+| ![Web 配音台界面](assets/screenshot-studio.png) | ![Web 设置与图标选择界面](assets/screenshot-settings.png) |
+
+> 🍎 macOS 原生桌面端采用 Apple HIG + 原生侧栏毛玻璃（Vibrancy）与顶部菜单栏交互，实机截图将在 macOS 验收后补充。
 
 ---
 
