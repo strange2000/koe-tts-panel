@@ -13,7 +13,7 @@
 
 <p align="center">
   <a href="LICENSE"><img alt="License Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-3fb950?style=flat-square"></a>
-  <a href="https://github.com/strange2000/koe-tts-panel/releases"><img alt="Version 0.1.5" src="https://img.shields.io/badge/version-0.1.5-d29922?style=flat-square"></a>
+  <a href="https://github.com/strange2000/koe-tts-panel/releases"><img alt="Version 0.1.6" src="https://img.shields.io/badge/version-0.1.6-d29922?style=flat-square"></a>
   <img alt="Pure Rust" src="https://img.shields.io/badge/pure-Rust-f97316?style=flat-square">
   <img alt="Languages ZH EN JA" src="https://img.shields.io/badge/languages-ZH%20%C2%B7%20EN%20%C2%B7%20JA-2f81f7?style=flat-square">
   <img alt="API OpenAI + MiMo" src="https://img.shields.io/badge/API-OpenAI%20%2B%20MiMo-8b5cf6?style=flat-square">
@@ -101,9 +101,9 @@
 
 | 客户端 | 协议 | 怎么填 |
 |---|---|---|
-| 🤖 **DSH ([`dsh-mimo-speak`](https://github.com/F-YXL/dsh-mimo-speak))** | MiMo（流式 SSE PCM + `Esc` 秒断） | 「设置 → 语音合成」→ **接口地址** 改为 `http://127.0.0.1:18765/v1`（点「重置」随时切回官方云端） |
-| 🪟 **Pot ([`pot-mimo-tts`](https://github.com/strange2000/pot-mimo-tts))** | MiMo（非流式 WAV） | 插件设置 **API 地址** 改为 `http://127.0.0.1:18765/v1/chat/completions`，Key 填任意非空字符如 `local` |
-| 🍎 **Bob ([`bob-mimo-tts`](https://github.com/strange2000/bob-mimo-tts))** | MiMo（非流式 WAV） | 将兼容端点指向 `http://127.0.0.1:18765/v1/chat/completions` |
+| 🤖 **[DSH](https://www.deepseek.com/harness/) ([`dsh-mimo-speak`](https://github.com/F-YXL/dsh-mimo-speak))** | MiMo（流式 SSE PCM + `Esc` 秒断） | 「设置 → 语音合成」→ **接口地址** 改为 `http://127.0.0.1:18765/v1`（点「重置」随时切回官方云端） |
+| 🪟 **[Pot](https://pot-app.com/) ([`pot-mimo-tts`](https://github.com/strange2000/pot-mimo-tts))** | MiMo（非流式 WAV） | 插件设置 **API 地址** 改为 `http://127.0.0.1:18765/v1/chat/completions`，Key 填任意非空字符如 `local` |
+| 🍎 **[Bob](https://bobtranslate.com) ([`bob-mimo-tts`](https://github.com/strange2000/bob-mimo-tts))** | MiMo（非流式 WAV） | 将兼容端点指向 `http://127.0.0.1:18765/v1/chat/completions` |
 | 💬 **Cherry Studio / SillyTavern / Open WebUI / LobeChat / Home Assistant** | OpenAI TTS | 选 OpenAI TTS → Base URL 填 `http://127.0.0.1:18765/v1`，Model 填 `tts-1` 或 `koe-auto`，Key 填 `local` |
 
 ---
