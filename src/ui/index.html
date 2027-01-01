@@ -1751,18 +1751,26 @@
     renderDownloadProgress(data.download);
   };
 
-  function renderDownloadProgress(dl) {
+  let dlHideTimer = null;
+
+  function renderDownloadProgress(dl, showCompletedBriefly = false) {
     const card = document.getElementById("dl-progress-card");
-    if (!dl || (!dl.active && !dl.error && dl.completed_files === 0)) {
+    clearTimeout(dlHideTimer);
+    if (!dl || (!dl.active && !dl.error && !showCompletedBriefly)) {
       card.classList.add("hidden");
       return;
     }
     card.classList.remove("hidden");
-    const pct = dl.total_bytes > 0 ? Math.min(100, Math.round((dl.downloaded_bytes / dl.total_bytes) * 100)) : 0;
+    const pct = dl.total_bytes > 0 ? Math.min(100, Math.round((dl.downloaded_bytes / dl.total_bytes) * 100)) : (dl.active ? 0 : 100);
     document.getElementById("dl-pct").textContent = pct + "%";
     document.getElementById("dl-bar").style.width = pct + "%";
     document.getElementById("dl-title").textContent = dl.active ? `正在下载 (${dl.completed_files}/${dl.total_files})` : (dl.error ? "下载出错" : "下载完成");
     document.getElementById("dl-msg").textContent = dl.error || dl.message || "";
+    if (!dl.active && !dl.error && showCompletedBriefly) {
+      dlHideTimer = setTimeout(() => {
+        card.classList.add("hidden");
+      }, 2200);
+    }
   }
 
   window.startDownload = async function(target) {
@@ -1785,16 +1793,19 @@
     dlPollTimer = setInterval(async () => {
       const res = await fetch("/api/models");
       const data = await res.json();
-      renderDownloadProgress(data.download);
       if (!data.download.active) {
         clearInterval(dlPollTimer);
         await refreshModels();
         await refreshHealthAndVoices();
         if (data.download.error) {
+          renderDownloadProgress(data.download, false);
           toast("下载失败：" + data.download.error, true);
         } else {
+          renderDownloadProgress(data.download, true);
           toast("模型下载并校验完成，已自动加载！");
         }
+      } else {
+        renderDownloadProgress(data.download, false);
       }
     }, 500);
   }
