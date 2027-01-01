@@ -110,6 +110,7 @@ pub fn run_desktop_shell(
     ]);
 
     let tray_icon_img = generate_tray_icon();
+    #[allow(unused_mut)]
     let mut builder = TrayIconBuilder::new()
         .with_menu(Box::new(tray_menu))
         .with_tooltip(format!("Koe TTS Panel ({})", state.bound_addr))
@@ -303,6 +304,7 @@ fn open_or_fallback(
 fn build_panel_window(
     target: &tao::event_loop::EventLoopWindowTarget<UserEvent>,
 ) -> Result<Window, String> {
+    #[allow(unused_mut)]
     let mut wb = WindowBuilder::new()
         .with_title("Koe TTS Panel")
         .with_inner_size(LogicalSize::new(980.0, 680.0))

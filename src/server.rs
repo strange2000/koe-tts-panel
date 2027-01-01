@@ -286,6 +286,7 @@ async fn mimo_chat_completions(
                 &text,
                 raw_voice.as_deref(),
                 speed,
+                &cfg,
                 &cancel_worker,
                 |chunk| {
                     let pcm = f32_to_pcm16_le(&chunk);

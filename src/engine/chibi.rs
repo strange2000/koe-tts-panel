@@ -322,7 +322,7 @@ impl ChibiJaEngine {
             pitch: u8,
             after: &'a str,
         }
-        let mut morae = Vec::new();
+        let mut morae: Vec<Mora<'_>> = Vec::new();
         let mut onset = Vec::new();
         for (i, sym) in symbols.iter().enumerate() {
             let s = sym.as_str();
@@ -475,7 +475,7 @@ fn finish_ja(text: &str) -> String {
 }
 
 fn split_ja_sentences(text: &str) -> Vec<String> {
-    let mut parts = Vec::new();
+    let mut parts: Vec<String> = Vec::new();
     for line in text.split(['\r', '\n']) {
         let collapsed = line.split_whitespace().collect::<Vec<_>>().join(" ");
         let chars: Vec<char> = collapsed.chars().collect();
