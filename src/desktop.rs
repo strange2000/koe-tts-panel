@@ -368,6 +368,33 @@ fn append_material_query(url: &str, material: &str) -> String {
 }
 
 #[cfg(target_os = "windows")]
+fn try_enable_win11_mica(win: &Window, app_dark: bool) -> bool {
+    use tao::platform::windows::WindowExtWindows;
+    use windows_sys::Win32::Graphics::Dwm::DwmExtendFrameIntoClientArea;
+    use windows_sys::Win32::UI::Controls::MARGINS;
+
+    // 1. Apply Windows 11 DWM Mica (fails gracefully on Windows 10 without altering the frame).
+    if window_vibrancy::apply_mica(win, Some(app_dark)).is_err() {
+        return false;
+    }
+
+    // 2. Extend the DWM glass frame across the entire client area AND set tao's WM_ERASEBKGND
+    //    brush to black (0,0,0,0) instead of default white COLOR_WINDOW so DWM composites Mica
+    //    behind the transparent WebView2 instead of showing a solid white background.
+    let margins = MARGINS {
+        cxLeftWidth: -1,
+        cxRightWidth: -1,
+        cyTopHeight: -1,
+        cyBottomHeight: -1,
+    };
+    unsafe {
+        let _ = DwmExtendFrameIntoClientArea(win.hwnd() as _, &margins);
+    }
+    win.set_background_color(Some((0, 0, 0, 0)));
+    true
+}
+
+#[cfg(target_os = "windows")]
 fn open_or_fallback(
     target: &tao::event_loop::EventLoopWindowTarget<UserEvent>,
     panel_url: &str,
@@ -386,7 +413,7 @@ fn open_or_fallback(
 
     // Apply genuine Windows 11 Mica backdrop; gracefully stays opaque WinUI 3 on Windows 10.
     let app_dark = system_app_is_dark();
-    let has_mica = window_vibrancy::apply_mica(&win, Some(app_dark)).is_ok();
+    let has_mica = try_enable_win11_mica(&win, app_dark);
     let target_url = if has_mica {
         append_material_query(panel_url, "mica")
     } else {
@@ -471,7 +498,6 @@ fn build_panel_window(
     #[allow(unused_mut)]
     let mut wb = WindowBuilder::new()
         .with_title("Koe TTS Panel")
-        .with_transparent(true)
         .with_theme(Some(if app_dark { Theme::Dark } else { Theme::Light }))
         .with_inner_size(LogicalSize::new(980.0, 680.0))
         .with_min_inner_size(LogicalSize::new(760.0, 520.0));
@@ -484,6 +510,7 @@ fn build_panel_window(
     {
         use tao::platform::macos::WindowBuilderExtMacOS;
         wb = wb
+            .with_transparent(true)
             .with_titlebar_transparent(true)
             .with_fullsize_content_view(true)
             .with_title_hidden(true);
