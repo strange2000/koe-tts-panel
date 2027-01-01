@@ -445,6 +445,7 @@ async fn mark_progress_error(progress: &Option<SharedDownloadProgress>, msg: &st
 }
 
 pub(crate) fn build_http_client() -> Result<reqwest::Client, String> {
+    #[allow(unused_mut)]
     let mut builder = reqwest::Client::builder()
         .user_agent(concat!("koe-tts-panel/", env!("CARGO_PKG_VERSION")))
         .connect_timeout(std::time::Duration::from_secs(20));

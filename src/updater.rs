@@ -623,23 +623,23 @@ fn extract_and_swap_macos(archive_path: &Path, cur_exe: &Path) -> Result<(), Str
     }
 
     let staged_app = staging.join("KoeTTSPanel.app");
-    if let Some(bundle_dir) = bundle_opt {
+    if let Some(ref bundle_dir) = bundle_opt {
         if !staged_app.exists() {
             let _ = fs::remove_dir_all(&staging);
             return Err("更新包中未找到 KoeTTSPanel.app".into());
         }
-        let old_bundle = append_suffix(&bundle_dir, ".old");
+        let old_bundle = append_suffix(bundle_dir, ".old");
         if old_bundle.exists() {
             let _ = fs::remove_dir_all(&old_bundle);
         }
-        if let Err(e) = fs::rename(&bundle_dir, &old_bundle) {
+        if let Err(e) = fs::rename(bundle_dir, &old_bundle) {
             let _ = fs::remove_dir_all(&staging);
             return Err(format!(
                 "无法替换当前应用包（{e}），请点击「前往下载页手动更新」"
             ));
         }
-        if let Err(e) = fs::rename(&staged_app, &bundle_dir) {
-            let _ = fs::rename(&old_bundle, &bundle_dir);
+        if let Err(e) = fs::rename(&staged_app, bundle_dir) {
+            let _ = fs::rename(&old_bundle, bundle_dir);
             let _ = fs::remove_dir_all(&staging);
             return Err(format!("激活新版应用包失败（已自动回滚）: {e}"));
         }
