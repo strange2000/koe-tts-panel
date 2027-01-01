@@ -169,6 +169,7 @@ impl ChibiJaEngine {
             .collect()
     }
 
+    #[allow(dead_code)]
     pub fn has_voice(&self, voice: &str) -> bool {
         self.tts.config.voices.iter().any(|v| v == voice)
     }
@@ -243,7 +244,7 @@ impl ChibiJaEngine {
         let Ok(layer) = layer1(&text, &reading.tokens, &reading.long) else {
             return Ok(());
         };
-        let Some((ids, stress)) = self.from_layer1(&layer.symbols, &layer.pitch)? else {
+        let Some((ids, stress)) = self.encode_layer1(&layer.symbols, &layer.pitch)? else {
             return Ok(());
         };
         let token_limit = self.tts.config.max_tokens.saturating_sub(12);
@@ -269,7 +270,8 @@ impl ChibiJaEngine {
         Ok(())
     }
 
-    fn from_layer1(
+    #[allow(clippy::type_complexity)]
+    fn encode_layer1(
         &self,
         layer_symbols: &[String],
         pitch: &[u8],

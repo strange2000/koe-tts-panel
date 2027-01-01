@@ -35,10 +35,10 @@ pub fn log_line(msg: &str) {
     let ts = chrono::Local::now().format("%Y-%m-%d %H:%M:%S");
     let line = format!("[{ts}] {msg}");
     eprintln!("{line}");
-    if let Some(p) = LOG_PATH.get() {
-        if let Ok(mut f) = OpenOptions::new().create(true).append(true).open(p) {
-            let _ = writeln!(f, "{line}");
-        }
+    if let Some(p) = LOG_PATH.get()
+        && let Ok(mut f) = OpenOptions::new().create(true).append(true).open(p)
+    {
+        let _ = writeln!(f, "{line}");
     }
 }
 

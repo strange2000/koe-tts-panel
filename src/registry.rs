@@ -29,6 +29,7 @@ impl EngineKind {
 #[derive(Clone, Debug)]
 pub struct ModelArtifact {
     pub engine: EngineKind,
+    #[allow(dead_code)]
     pub id: &'static str,
     pub repo: &'static str,
     pub remote_path: &'static str,
@@ -202,11 +203,11 @@ pub fn inspect_engine_statuses(paths: &AppPaths) -> Vec<EngineModelStatus> {
             for a in &list {
                 expected_bytes += a.expected_bytes;
                 let p = artifact_local_path(paths, a);
-                if let Ok(meta) = fs::metadata(&p) {
-                    if meta.len() > 0 {
-                        downloaded_files += 1;
-                        installed_bytes += meta.len();
-                    }
+                if let Ok(meta) = fs::metadata(&p)
+                    && meta.len() > 0
+                {
+                    downloaded_files += 1;
+                    installed_bytes += meta.len();
                 }
             }
             EngineModelStatus {
@@ -456,12 +457,10 @@ pub(crate) fn build_http_client() -> Result<reqwest::Client, String> {
     if std::env::var_os("HTTPS_PROXY").is_none()
         && std::env::var_os("https_proxy").is_none()
         && std::env::var_os("ALL_PROXY").is_none()
+        && let Some(proxy_url) = read_windows_system_proxy()
+        && let Ok(proxy) = reqwest::Proxy::all(&proxy_url)
     {
-        if let Some(proxy_url) = read_windows_system_proxy() {
-            if let Ok(proxy) = reqwest::Proxy::all(&proxy_url) {
-                builder = builder.proxy(proxy);
-            }
-        }
+        builder = builder.proxy(proxy);
     }
 
     builder

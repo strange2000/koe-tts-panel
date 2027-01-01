@@ -32,6 +32,8 @@ use crate::wav::{SAMPLE_RATE, encode_wav_from_f32, f32_to_pcm16_le};
 
 const INDEX_HTML: &str = include_str!("ui/index.html");
 
+type HookSlot = Arc<std::sync::RwLock<Option<Arc<dyn Fn() + Send + Sync>>>>;
+
 #[derive(Clone)]
 pub struct AppState {
     pub paths: AppPaths,
@@ -41,8 +43,8 @@ pub struct AppState {
     pub update: SharedUpdateProgress,
     pub bound_addr: String,
     pub panel_token: String,
-    pub on_config_changed: Arc<std::sync::RwLock<Option<Arc<dyn Fn() + Send + Sync>>>>,
-    pub on_shutdown_requested: Arc<std::sync::RwLock<Option<Arc<dyn Fn() + Send + Sync>>>>,
+    pub on_config_changed: HookSlot,
+    pub on_shutdown_requested: HookSlot,
 }
 
 impl AppState {
@@ -61,6 +63,10 @@ impl AppState {
         }
     }
 
+    #[cfg_attr(
+        not(all(feature = "desktop", any(target_os = "windows", target_os = "macos"))),
+        allow(dead_code)
+    )]
     pub fn set_config_changed_hook(&self, hook: Arc<dyn Fn() + Send + Sync>) {
         if let Ok(mut guard) = self.on_config_changed.write() {
             *guard = Some(hook);
@@ -74,18 +80,18 @@ impl AppState {
     }
 
     fn notify_config_changed(&self) {
-        if let Ok(guard) = self.on_config_changed.read() {
-            if let Some(ref hook) = *guard {
-                hook();
-            }
+        if let Ok(guard) = self.on_config_changed.read()
+            && let Some(ref hook) = *guard
+        {
+            hook();
         }
     }
 
     pub fn request_shutdown(&self) {
-        if let Ok(guard) = self.on_shutdown_requested.read() {
-            if let Some(ref hook) = *guard {
-                hook();
-            }
+        if let Ok(guard) = self.on_shutdown_requested.read()
+            && let Some(ref hook) = *guard
+        {
+            hook();
         }
     }
 }
@@ -186,13 +192,13 @@ pub(crate) fn verify_origin_and_fetch_site(
     headers: &HeaderMap,
     bound_addr: &str,
 ) -> Result<(), (StatusCode, &'static str)> {
-    if let Some(sfs) = headers.get("sec-fetch-site").and_then(|v| v.to_str().ok()) {
-        if sfs.eq_ignore_ascii_case("cross-site") {
-            return Err((
-                StatusCode::FORBIDDEN,
-                "cross-site browser requests are blocked",
-            ));
-        }
+    if let Some(sfs) = headers.get("sec-fetch-site").and_then(|v| v.to_str().ok())
+        && sfs.eq_ignore_ascii_case("cross-site")
+    {
+        return Err((
+            StatusCode::FORBIDDEN,
+            "cross-site browser requests are blocked",
+        ));
     }
     if let Some(origin) = headers.get(header::ORIGIN).and_then(|v| v.to_str().ok()) {
         let host_hdr = headers.get(header::HOST).and_then(|v| v.to_str().ok());
@@ -227,28 +233,25 @@ pub(crate) fn verify_remote_api_token(
     expected_api_token: &str,
     panel_token: &str,
 ) -> Result<(), (StatusCode, &'static str)> {
-    if let Some(pt) = headers.get("x-koe-token").and_then(|v| v.to_str().ok()) {
-        if ct_eq(pt, panel_token) {
-            return Ok(());
-        }
+    if let Some(pt) = headers.get("x-koe-token").and_then(|v| v.to_str().ok())
+        && ct_eq(pt, panel_token)
+    {
+        return Ok(());
     }
-    if let Some(ak) = headers.get("api-key").and_then(|v| v.to_str().ok()) {
-        if ct_eq(ak.trim(), expected_api_token) {
-            return Ok(());
-        }
+    if let Some(ak) = headers.get("api-key").and_then(|v| v.to_str().ok())
+        && ct_eq(ak.trim(), expected_api_token)
+    {
+        return Ok(());
     }
     if let Some(auth) = headers
         .get(header::AUTHORIZATION)
         .and_then(|v| v.to_str().ok())
-    {
-        if let Some(bearer) = auth
+        && let Some(bearer) = auth
             .strip_prefix("Bearer ")
             .or_else(|| auth.strip_prefix("bearer "))
-        {
-            if ct_eq(bearer.trim(), expected_api_token) {
-                return Ok(());
-            }
-        }
+        && ct_eq(bearer.trim(), expected_api_token)
+    {
+        return Ok(());
     }
     Err((
         StatusCode::UNAUTHORIZED,
@@ -280,12 +283,13 @@ async fn public_api_guard(
     let path = req.uri().path();
     if path.starts_with("/v1/") {
         let cfg = state.config.read().await;
-        if cfg.allow_remote && !is_loopback_host(&cfg.host) && !cfg.api_token.is_empty() {
-            if let Err((code, msg)) =
+        if cfg.allow_remote
+            && !is_loopback_host(&cfg.host)
+            && !cfg.api_token.is_empty()
+            && let Err((code, msg)) =
                 verify_remote_api_token(req.headers(), &cfg.api_token, &state.panel_token)
-            {
-                return json_error(code, msg);
-            }
+        {
+            return json_error(code, msg);
         }
     }
     next.run(req).await
@@ -513,13 +517,13 @@ async fn mimo_chat_completions(
     }
 
     let raw_voice = req.audio.as_ref().and_then(|a| a.voice.clone());
-    if let Some(ref v) = raw_voice {
-        if v.starts_with("data:") {
-            return json_error(
-                StatusCode::BAD_REQUEST,
-                "koe-tts-panel is pure offline and does not support MiMo cloud voice-clone data URIs; switch baseUrl back to MiMo official API for voice cloning.",
-            );
-        }
+    if let Some(ref v) = raw_voice
+        && v.starts_with("data:")
+    {
+        return json_error(
+            StatusCode::BAD_REQUEST,
+            "koe-tts-panel is pure offline and does not support MiMo cloud voice-clone data URIs; switch baseUrl back to MiMo official API for voice cloning.",
+        );
     }
 
     let format = req

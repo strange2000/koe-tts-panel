@@ -33,11 +33,11 @@ pub enum RouteTarget {
 pub fn strip_style_tags(input: &str) -> String {
     let mut s = input.trim();
     loop {
-        if let Some(rest) = s.strip_prefix("<style>") {
-            if let Some(end) = rest.find("</style>") {
-                s = rest[end + "</style>".len()..].trim_start();
-                continue;
-            }
+        if let Some(rest) = s.strip_prefix("<style>")
+            && let Some(end) = rest.find("</style>")
+        {
+            s = rest[end + "</style>".len()..].trim_start();
+            continue;
         }
         break;
     }

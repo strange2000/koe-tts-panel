@@ -173,10 +173,12 @@ impl MiliEngine {
         Ok(())
     }
 
+    #[allow(dead_code)]
     pub fn set_zh_dict(&mut self, content: &str) -> Result<usize, String> {
         self.zh_frontend.replace_user_dict(content)
     }
 
+    #[allow(dead_code)]
     pub fn set_en_dict(&mut self, content: &str) -> Result<usize, String> {
         self.en_frontend.replace_user_dict(content)
     }
@@ -202,6 +204,7 @@ impl MiliEngine {
             .collect()
     }
 
+    #[allow(dead_code)]
     pub fn has_voice(&self, voice: &str) -> bool {
         self.adapters.contains_key(voice)
     }

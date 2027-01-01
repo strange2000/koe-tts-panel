@@ -110,11 +110,11 @@ impl AppConfig {
     }
 
     pub fn load_or_create(path: &Path) -> Self {
-        if let Ok(raw) = fs::read_to_string(path) {
-            if let Ok(mut parsed) = toml::from_str::<AppConfig>(&raw) {
-                parsed.sanitize();
-                return parsed;
-            }
+        if let Ok(raw) = fs::read_to_string(path)
+            && let Ok(mut parsed) = toml::from_str::<AppConfig>(&raw)
+        {
+            parsed.sanitize();
+            return parsed;
         }
         let cfg = Self::default();
         let _ = cfg.save(path);

@@ -27,14 +27,14 @@ pub fn decode_png_rgba(bytes: &[u8]) -> Result<(Vec<u8>, u32, u32), String> {
         png::ColorType::Rgba => raw.to_vec(),
         png::ColorType::Rgb => {
             let mut out = Vec::with_capacity((info.width * info.height * 4) as usize);
-            for px in raw.chunks_exact(3) {
+            for px in raw.as_chunks::<3>().0 {
                 out.extend_from_slice(&[px[0], px[1], px[2], 255]);
             }
             out
         }
         png::ColorType::GrayscaleAlpha => {
             let mut out = Vec::with_capacity((info.width * info.height * 4) as usize);
-            for px in raw.chunks_exact(2) {
+            for px in raw.as_chunks::<2>().0 {
                 out.extend_from_slice(&[px[0], px[0], px[0], px[1]]);
             }
             out
@@ -53,7 +53,7 @@ pub fn decode_png_rgba(bytes: &[u8]) -> Result<(Vec<u8>, u32, u32), String> {
 
 #[cfg(all(feature = "desktop", target_os = "windows"))]
 fn tint_mono_white(rgba: &mut [u8]) {
-    for px in rgba.chunks_exact_mut(4) {
+    for px in rgba.as_chunks_mut::<4>().0 {
         if px[3] > 0 {
             px[0] = 255;
             px[1] = 255;
@@ -128,6 +128,7 @@ pub fn system_app_is_dark() -> bool {
 ///   - Light system bar -> black wings-spread bird (daytime awake)
 ///   - Dark system bar  -> white perched bird (nighttime calm)
 /// - `color_auto` / `color_light` / `color_dark`: color titanium/space-gray icons.
+///
 /// Returns `(Icon, is_macos_template)`.
 #[cfg(all(feature = "desktop", any(target_os = "windows", target_os = "macos")))]
 pub fn build_tray_icon(tray_mode: &str, tray_is_dark: bool) -> Result<(tray_icon::Icon, bool), String> {

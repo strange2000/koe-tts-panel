@@ -283,14 +283,12 @@ async fn check_via_github_web(client: &reqwest::Client) -> Result<UpdateCheckRes
     ));
 
     let mut asset_size = 0u64;
-    if has_update {
-        if let Some(ref url) = asset_url {
-            if let Ok(head_resp) = client.head(url).send().await {
-                if head_resp.status().is_success() {
-                    asset_size = head_resp.content_length().unwrap_or(0);
-                }
-            }
-        }
+    if has_update
+        && let Some(ref url) = asset_url
+        && let Ok(head_resp) = client.head(url).send().await
+        && head_resp.status().is_success()
+    {
+        asset_size = head_resp.content_length().unwrap_or(0);
     }
 
     let release_notes = if has_update {
