@@ -2,15 +2,13 @@
 
 pub const ICON_LIGHT_64_PNG: &[u8] = include_bytes!("../assets/icons/icon-light-64.png");
 pub const ICON_DARK_64_PNG: &[u8] = include_bytes!("../assets/icons/icon-dark-64.png");
+pub const MONO_DAY_32_PNG: &[u8] = include_bytes!("../assets/icons/mono-day-32.png");
+pub const MONO_NIGHT_32_PNG: &[u8] = include_bytes!("../assets/icons/mono-night-32.png");
 
 #[cfg(all(feature = "desktop", any(target_os = "windows", target_os = "macos")))]
 const ICON_LIGHT_32_PNG: &[u8] = include_bytes!("../assets/icons/icon-light-32.png");
 #[cfg(all(feature = "desktop", any(target_os = "windows", target_os = "macos")))]
 const ICON_DARK_32_PNG: &[u8] = include_bytes!("../assets/icons/icon-dark-32.png");
-#[cfg(all(feature = "desktop", any(target_os = "windows", target_os = "macos")))]
-const MONO_DAY_32_PNG: &[u8] = include_bytes!("../assets/icons/mono-day-32.png");
-#[cfg(all(feature = "desktop", any(target_os = "windows", target_os = "macos")))]
-const MONO_NIGHT_32_PNG: &[u8] = include_bytes!("../assets/icons/mono-night-32.png");
 
 #[cfg(all(feature = "desktop", any(target_os = "windows", target_os = "macos")))]
 pub fn decode_png_rgba(bytes: &[u8]) -> Result<(Vec<u8>, u32, u32), String> {

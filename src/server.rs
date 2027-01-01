@@ -17,7 +17,7 @@ use tower_http::cors::{Any, CorsLayer};
 
 use crate::config::AppConfig;
 use crate::engine::{EngineManager, RouteTarget};
-use crate::icons::{ICON_DARK_64_PNG, ICON_LIGHT_64_PNG};
+use crate::icons::{ICON_DARK_64_PNG, ICON_LIGHT_64_PNG, MONO_DAY_32_PNG, MONO_NIGHT_32_PNG};
 use crate::paths::AppPaths;
 use crate::registry::{
     DownloadProgress, SharedDownloadProgress, delete_engine_models, download_models,
@@ -97,6 +97,8 @@ pub fn build_router(state: AppState) -> Router {
         .route("/", get(serve_index))
         .route("/assets/icon-light.png", get(serve_icon_light))
         .route("/assets/icon-dark.png", get(serve_icon_dark))
+        .route("/assets/mono-day.png", get(serve_mono_day))
+        .route("/assets/mono-night.png", get(serve_mono_night))
         .route("/health", get(health))
         .route("/v1/models", get(list_models))
         .route("/v1/voices", get(list_voices))
@@ -133,6 +135,20 @@ async fn serve_icon_dark() -> impl IntoResponse {
     (
         [(header::CONTENT_TYPE, "image/png"), (header::CACHE_CONTROL, "public, max-age=86400")],
         ICON_DARK_64_PNG,
+    )
+}
+
+async fn serve_mono_day() -> impl IntoResponse {
+    (
+        [(header::CONTENT_TYPE, "image/png"), (header::CACHE_CONTROL, "public, max-age=86400")],
+        MONO_DAY_32_PNG,
+    )
+}
+
+async fn serve_mono_night() -> impl IntoResponse {
+    (
+        [(header::CONTENT_TYPE, "image/png"), (header::CACHE_CONTROL, "public, max-age=86400")],
+        MONO_NIGHT_32_PNG,
     )
 }
 

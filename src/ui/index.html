@@ -833,6 +833,104 @@
     border-color: var(--accent);
     color: var(--accent);
   }
+
+  /* Visual Icon Picker Grid */
+  .group-row-stack {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 11px;
+  }
+  .icon-picker-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 10px;
+  }
+  .icon-opt {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 10px 10px;
+    border-radius: var(--radius-ctrl);
+    border: 1.5px solid var(--border-strong);
+    background: var(--surface-2);
+    color: var(--text);
+    font: inherit;
+    cursor: pointer;
+    text-align: center;
+    transition: border-color 0.14s ease, background 0.14s ease, transform 0.12s ease;
+  }
+  .icon-opt:hover {
+    border-color: var(--accent);
+    background: var(--surface-hover);
+  }
+  .icon-opt.active {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    box-shadow: 0 0 0 1px var(--accent);
+  }
+  .icon-preview-stage {
+    width: 78px;
+    height: 44px;
+    border-radius: 9px;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--border-strong);
+    flex-shrink: 0;
+  }
+  .icon-preview-stage.light-bg {
+    background: linear-gradient(135deg, #f3f5f8, #e5e9f0);
+  }
+  .icon-preview-stage.dark-bg {
+    background: linear-gradient(135deg, #252830, #16181e);
+  }
+  .icon-preview-stage.split-bg {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .icon-preview-half {
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .icon-preview-half.light-bg {
+    background: linear-gradient(135deg, #f4f6f9, #e5e9f0);
+  }
+  .icon-preview-half.dark-bg {
+    background: linear-gradient(135deg, #252830, #16181e);
+  }
+  .icon-preview-stage img {
+    width: 28px;
+    height: 28px;
+    object-fit: contain;
+    display: block;
+  }
+  .icon-preview-half img {
+    width: 22px;
+    height: 22px;
+    object-fit: contain;
+    display: block;
+  }
+  .icon-preview-half img.mono-img {
+    width: 19px;
+    height: 19px;
+  }
+  .mono-invert {
+    filter: invert(1);
+  }
+  .icon-opt-title {
+    font-size: 12.5px;
+    font-weight: 600;
+    line-height: 1.3;
+  }
+  .icon-opt-sub {
+    font-size: 11px;
+    color: var(--text-3);
+    line-height: 1.3;
+  }
 </style>
 </head>
 <body>
@@ -1048,7 +1146,7 @@
           <div class="card-title">
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
               <span>软件更新</span>
-              <span class="badge" id="upd-cur-ver">v0.1.8</span>
+              <span class="badge" id="upd-cur-ver">v0.1.9</span>
               <span class="badge" id="upd-status-badge" style="display:none;"></span>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
@@ -1114,29 +1212,74 @@
             </label>
           </div>
 
-          <div class="group-row">
+          <div class="group-row group-row-stack">
             <div>
               <div class="row-label">任务栏托盘 / 菜单栏图标</div>
-              <div class="row-hint">单色版仅限 Windows 托盘与 macOS 菜单栏，且严格跟随系统黑白（浅色黑展翅 / 深色白静栖），不可手选黑白。</div>
+              <div class="row-hint">单色版仅限 Windows 托盘与 macOS 菜单栏，且严格跟随系统黑白（浅色黑展翅 / 深色白静栖），不可手选黑白；点击即刻生效。</div>
             </div>
-            <select id="cfg-tray-icon">
-              <option value="mono">单色自适应（跟随系统黑白）</option>
-              <option value="color_auto">彩色 · 跟随系统深浅色</option>
-              <option value="color_light">彩色 · 始终浅色（钛银展翅）</option>
-              <option value="color_dark">彩色 · 始终深色（石墨静栖）</option>
-            </select>
+            <div class="icon-picker-grid" id="tray-icon-picker" role="radiogroup" aria-label="任务栏托盘图标样式">
+              <button type="button" class="icon-opt" data-tray-icon="mono" data-label="单色自适应（跟随系统黑白）">
+                <div class="icon-preview-stage split-bg">
+                  <div class="icon-preview-half light-bg"><img class="mono-img" src="/assets/mono-day.png" alt="浅色黑展翅" /></div>
+                  <div class="icon-preview-half dark-bg"><img class="mono-img mono-invert" src="/assets/mono-night.png" alt="深色白静栖" /></div>
+                </div>
+                <div class="icon-opt-title">单色自适应</div>
+                <div class="icon-opt-sub">浅黑展翅 / 深白静栖</div>
+              </button>
+              <button type="button" class="icon-opt" data-tray-icon="color_auto" data-label="彩色 · 跟随系统深浅色">
+                <div class="icon-preview-stage split-bg">
+                  <div class="icon-preview-half light-bg"><img src="/assets/icon-light.png" alt="昼展翅" /></div>
+                  <div class="icon-preview-half dark-bg"><img src="/assets/icon-dark.png" alt="夜静栖" /></div>
+                </div>
+                <div class="icon-opt-title">彩色 · 跟随系统</div>
+                <div class="icon-opt-sub">昼展翅 / 夜静栖</div>
+              </button>
+              <button type="button" class="icon-opt" data-tray-icon="color_light" data-label="彩色 · 始终浅色（钛银展翅）">
+                <div class="icon-preview-stage light-bg">
+                  <img src="/assets/icon-light.png" alt="钛银展翅" />
+                </div>
+                <div class="icon-opt-title">彩色 · 始终浅色</div>
+                <div class="icon-opt-sub">钛银展翅</div>
+              </button>
+              <button type="button" class="icon-opt" data-tray-icon="color_dark" data-label="彩色 · 始终深色（石墨静栖）">
+                <div class="icon-preview-stage dark-bg">
+                  <img src="/assets/icon-dark.png" alt="石墨静栖" />
+                </div>
+                <div class="icon-opt-title">彩色 · 始终深色</div>
+                <div class="icon-opt-sub">石墨静栖</div>
+              </button>
+            </div>
           </div>
 
-          <div class="group-row">
+          <div class="group-row group-row-stack">
             <div>
               <div class="row-label">应用 / 窗口 / Dock 彩色图标</div>
-              <div class="row-hint">用于窗口图标、应用图标与网页标签图标（仅彩色版；切换后实时生效）。</div>
+              <div class="row-hint">用于窗口图标、应用图标与网页标签图标（仅彩色版；点击即刻生效）。</div>
             </div>
-            <select id="cfg-app-icon">
-              <option value="auto">跟随系统深浅色（昼展翅 / 夜静栖）</option>
-              <option value="light">始终浅色 · 钛银展翅</option>
-              <option value="dark">始终深色 · 石墨静栖</option>
-            </select>
+            <div class="icon-picker-grid" id="app-icon-picker" role="radiogroup" aria-label="应用彩色图标样式">
+              <button type="button" class="icon-opt" data-app-icon="auto" data-label="跟随系统深浅色（昼展翅 / 夜静栖）">
+                <div class="icon-preview-stage split-bg">
+                  <div class="icon-preview-half light-bg"><img src="/assets/icon-light.png" alt="昼展翅" /></div>
+                  <div class="icon-preview-half dark-bg"><img src="/assets/icon-dark.png" alt="夜静栖" /></div>
+                </div>
+                <div class="icon-opt-title">跟随系统深浅色</div>
+                <div class="icon-opt-sub">昼展翅 / 夜静栖</div>
+              </button>
+              <button type="button" class="icon-opt" data-app-icon="light" data-label="始终浅色 · 钛银展翅">
+                <div class="icon-preview-stage light-bg">
+                  <img src="/assets/icon-light.png" alt="钛银展翅" />
+                </div>
+                <div class="icon-opt-title">始终浅色</div>
+                <div class="icon-opt-sub">钛银展翅</div>
+              </button>
+              <button type="button" class="icon-opt" data-app-icon="dark" data-label="始终深色 · 石墨静栖">
+                <div class="icon-preview-stage dark-bg">
+                  <img src="/assets/icon-dark.png" alt="石墨静栖" />
+                </div>
+                <div class="icon-opt-title">始终深色</div>
+                <div class="icon-opt-sub">石墨静栖</div>
+              </button>
+            </div>
           </div>
 
           <div class="group-row">
@@ -1581,6 +1724,19 @@
     toast(`已保存并热生效（${data.entries} 条规则）`);
   };
 
+  function syncIconPickerSelection(trayMode, appTheme) {
+    document.querySelectorAll("[data-tray-icon]").forEach(btn => {
+      const active = btn.dataset.trayIcon === (trayMode || "mono");
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-checked", active ? "true" : "false");
+    });
+    document.querySelectorAll("[data-app-icon]").forEach(btn => {
+      const active = btn.dataset.appIcon === (appTheme || "auto");
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-checked", active ? "true" : "false");
+    });
+  }
+
   async function loadSettings() {
     const res = await fetch("/api/config");
     const data = await res.json();
@@ -1588,8 +1744,7 @@
     document.getElementById("cfg-host").value = currentConfig.host;
     document.getElementById("cfg-port").value = currentConfig.port;
     document.getElementById("cfg-open-start").checked = !!currentConfig.open_on_start;
-    document.getElementById("cfg-tray-icon").value = currentConfig.tray_icon_mode || "mono";
-    document.getElementById("cfg-app-icon").value = currentConfig.app_icon_theme || "auto";
+    syncIconPickerSelection(currentConfig.tray_icon_mode, currentConfig.app_icon_theme);
     document.getElementById("cfg-def-zh").value = currentConfig.default_zh_en_voice;
     document.getElementById("cfg-def-ja").value = currentConfig.default_ja_voice;
     document.getElementById("cfg-data-dir").textContent = data.data_dir;
@@ -1632,17 +1787,24 @@
     const data = await res.json().catch(() => ({}));
     if (!res.ok) return toast(data?.error?.message || "保存失败", true);
     currentConfig = data.config;
+    syncIconPickerSelection(currentConfig.tray_icon_mode, currentConfig.app_icon_theme);
     syncBrandIcon(currentConfig.app_icon_theme || "auto");
     toast("已立即生效：" + label);
   }
 
-  document.getElementById("cfg-tray-icon").addEventListener("change", (e) => {
-    const optText = e.target.options[e.target.selectedIndex]?.textContent || e.target.value;
-    applyInstantConfigPatch({ tray_icon_mode: e.target.value }, optText);
+  document.querySelectorAll("[data-tray-icon]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const val = btn.dataset.trayIcon;
+      syncIconPickerSelection(val, currentConfig ? currentConfig.app_icon_theme : "auto");
+      applyInstantConfigPatch({ tray_icon_mode: val }, btn.dataset.label || val);
+    });
   });
-  document.getElementById("cfg-app-icon").addEventListener("change", (e) => {
-    const optText = e.target.options[e.target.selectedIndex]?.textContent || e.target.value;
-    applyInstantConfigPatch({ app_icon_theme: e.target.value }, optText);
+  document.querySelectorAll("[data-app-icon]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const val = btn.dataset.appIcon;
+      syncIconPickerSelection(currentConfig ? currentConfig.tray_icon_mode : "mono", val);
+      applyInstantConfigPatch({ app_icon_theme: val }, btn.dataset.label || val);
+    });
   });
   document.getElementById("cfg-open-start").addEventListener("change", (e) => {
     applyInstantConfigPatch({ open_on_start: e.target.checked }, e.target.checked ? "启动时自动打开面板" : "启动时静默缩在托盘");
@@ -1666,8 +1828,8 @@
       host: document.getElementById("cfg-host").value.trim() || "127.0.0.1",
       port: parseInt(document.getElementById("cfg-port").value, 10) || 18765,
       open_on_start: document.getElementById("cfg-open-start").checked,
-      tray_icon_mode: document.getElementById("cfg-tray-icon").value || "mono",
-      app_icon_theme: document.getElementById("cfg-app-icon").value || "auto",
+      tray_icon_mode: currentConfig.tray_icon_mode || "mono",
+      app_icon_theme: currentConfig.app_icon_theme || "auto",
       default_zh_en_voice: document.getElementById("cfg-def-zh").value.trim() || "suqing",
       default_ja_voice: document.getElementById("cfg-def-ja").value.trim() || "mio",
       voice_aliases: aliases
