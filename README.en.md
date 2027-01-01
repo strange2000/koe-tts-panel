@@ -13,7 +13,7 @@
 
 <p align="center">
   <a href="LICENSE"><img alt="License Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-3fb950?style=flat-square"></a>
-  <a href="https://github.com/strange2000/koe-tts-panel/releases"><img alt="Version 0.1.2" src="https://img.shields.io/badge/version-0.1.2-d29922?style=flat-square"></a>
+  <a href="https://github.com/strange2000/koe-tts-panel/releases"><img alt="Version 0.1.3" src="https://img.shields.io/badge/version-0.1.3-d29922?style=flat-square"></a>
   <img alt="Pure Rust" src="https://img.shields.io/badge/pure-Rust-f97316?style=flat-square">
   <img alt="Languages ZH EN JA" src="https://img.shields.io/badge/languages-ZH%20%C2%B7%20EN%20%C2%B7%20JA-2f81f7?style=flat-square">
   <img alt="API OpenAI + MiMo" src="https://img.shields.io/badge/API-OpenAI%20%2B%20MiMo-8b5cf6?style=flat-square">
@@ -41,10 +41,11 @@ Double-click and start speaking — no terminal setup, no GPU, no cloud APIs. Us
 | Protocols | **OpenAI TTS** (`POST /v1/audio/speech`) + **MiMo TTS** (`POST /v1/chat/completions`, both WAV and `stream: true` sentence-level SSE PCM) |
 | License | Apache-2.0 (code & default models commercially usable) |
 
-| Sister Projects | Role | Repository |
+| Companion / Sister Projects | Role | Repository |
 |---|---|---|
-| **bob-mimo-tts** | macOS Bob TTS plugin (MiMo wire format) | <https://github.com/strange2000/bob-mimo-tts> |
+| **dsh-mimo-speak** | DeepSeek Harness read-aloud plugin (SSE PCM streaming) | <https://github.com/F-YXL/dsh-mimo-speak> |
 | **pot-mimo-tts** | Windows Pot TTS plugin (MiMo wire format) | <https://github.com/strange2000/pot-mimo-tts> |
+| **bob-mimo-tts** | macOS Bob TTS plugin (MiMo wire format) | <https://github.com/strange2000/bob-mimo-tts> |
 | **dsh-tight-sidebar** | Compact sidebar skin for DeepSeek Harness | <https://github.com/strange2000/dsh-tight-sidebar> |
 | **koe-tts-panel** | Local offline multilingual TTS panel & OpenAI/MiMo server | This repository |
 
@@ -99,9 +100,9 @@ Default listen address: `http://127.0.0.1:18765` (configurable in **Settings**):
 
 | Client | Protocol | Configuration |
 |---|---|---|
-| 🤖 **DSH (`dsh-mimo-speak`)** | MiMo (SSE PCM streaming + `Esc` abort) | *Settings → Speech* → set **Endpoint base** to `http://127.0.0.1:18765/v1` (click *Reset* anytime to switch back to cloud MiMo) |
-| 🪟 **Pot (`pot-mimo-tts`)** | MiMo (WAV) | Set **Endpoint** to `http://127.0.0.1:18765/v1/chat/completions`, API Key to any placeholder like `local` |
-| 🍎 **Bob (`bob-mimo-tts`)** | MiMo (WAV) | Point compatible endpoint to `http://127.0.0.1:18765/v1/chat/completions` |
+| 🤖 **DSH ([`dsh-mimo-speak`](https://github.com/F-YXL/dsh-mimo-speak))** | MiMo (SSE PCM streaming + `Esc` abort) | *Settings → Speech* → set **Endpoint base** to `http://127.0.0.1:18765/v1` (click *Reset* anytime to switch back to cloud MiMo) |
+| 🪟 **Pot ([`pot-mimo-tts`](https://github.com/strange2000/pot-mimo-tts))** | MiMo (WAV) | Set **Endpoint** to `http://127.0.0.1:18765/v1/chat/completions`, API Key to any placeholder like `local` |
+| 🍎 **Bob ([`bob-mimo-tts`](https://github.com/strange2000/bob-mimo-tts))** | MiMo (WAV) | Point compatible endpoint to `http://127.0.0.1:18765/v1/chat/completions` |
 | 💬 **Cherry Studio / SillyTavern / Open WebUI / LobeChat / Home Assistant** | OpenAI TTS | Choose OpenAI TTS → Base URL `http://127.0.0.1:18765/v1`, Model `tts-1` or `koe-auto`, API Key `local` |
 
 ---

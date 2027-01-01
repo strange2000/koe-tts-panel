@@ -272,10 +272,7 @@ pub async fn download_models(
         };
     }
 
-    let client = reqwest::Client::builder()
-        .user_agent("koe-tts-panel/0.1.0")
-        .build()
-        .map_err(|e| format!("failed to build HTTP client: {e}"))?;
+    let client = build_http_client()?;
 
     let mut accumulated_bytes: u64 = 0;
 
@@ -296,35 +293,73 @@ pub async fn download_models(
             continue;
         }
 
-        let url = format!("{}/{}/resolve/main/{}", base, art.repo, art.remote_path);
+        let primary_url = format!("{}/{}/resolve/main/{}", base, art.repo, art.remote_path);
+        let fallback_url = if base.contains("huggingface.co") {
+            Some(format!(
+                "https://hf-mirror.com/{}/resolve/main/{}",
+                art.repo, art.remote_path
+            ))
+        } else {
+            None
+        };
+
         if print_cli {
             println!("[{}/{}] Downloading {} ...", idx + 1, total_files, art.local_name);
         }
         if let Some(ref p) = progress {
             let mut g = p.write().await;
             g.current_file = art.local_name.into();
-            g.message = format!("Downloading {}...", art.local_name);
+            g.message = format!("正在下载 {}...", art.local_name);
         }
 
-        let resp = match client.get(&url).send().await {
-            Ok(r) => r,
-            Err(e) => {
-                let msg = format!("download failed for {}: {e}", art.local_name);
-                mark_progress_error(&progress, &msg).await;
-                return Err(msg);
+        let (resp, used_url) = match client.get(&primary_url).send().await {
+            Ok(r) if r.status().is_success() => (r, primary_url.clone()),
+            first_err => {
+                if let Some(ref fb) = fallback_url {
+                    if let Some(ref p) = progress {
+                        let mut g = p.write().await;
+                        g.message = format!("直连失败，自动切换 hf-mirror.com 下载 {}...", art.local_name);
+                    }
+                    match client.get(fb).send().await {
+                        Ok(r) if r.status().is_success() => (r, fb.clone()),
+                        Ok(r) => {
+                            let msg = format!(
+                                "下载 {} 失败（镜像返回 HTTP {}）",
+                                art.local_name,
+                                r.status()
+                            );
+                            mark_progress_error(&progress, &msg).await;
+                            return Err(msg);
+                        }
+                        Err(e2) => {
+                            let first_reason = match first_err {
+                                Ok(r) => format!("HTTP {}", r.status()),
+                                Err(e1) => format!("{e1:#}"),
+                            };
+                            let msg = format!(
+                                "下载 {} 失败（官方: {}；镜像: {:#}）",
+                                art.local_name, first_reason, e2
+                            );
+                            mark_progress_error(&progress, &msg).await;
+                            return Err(msg);
+                        }
+                    }
+                } else {
+                    let msg = match first_err {
+                        Ok(r) => format!(
+                            "HTTP {} downloading {} from {}",
+                            r.status(),
+                            art.local_name,
+                            primary_url
+                        ),
+                        Err(e) => format!("下载 {} 失败: {e:#}", art.local_name),
+                    };
+                    mark_progress_error(&progress, &msg).await;
+                    return Err(msg);
+                }
             }
         };
-
-        if !resp.status().is_success() {
-            let msg = format!(
-                "HTTP {} downloading {} from {}",
-                resp.status(),
-                art.local_name,
-                url
-            );
-            mark_progress_error(&progress, &msg).await;
-            return Err(msg);
-        }
+        let _ = used_url;
 
         let tmp = dest.with_extension("part");
         let mut file = tokio::fs::File::create(&tmp)
@@ -406,5 +441,113 @@ async fn mark_progress_error(progress: &Option<SharedDownloadProgress>, msg: &st
         g.active = false;
         g.error = Some(msg.to_string());
         g.message = msg.to_string();
+    }
+}
+
+fn build_http_client() -> Result<reqwest::Client, String> {
+    let mut builder = reqwest::Client::builder()
+        .user_agent(concat!("koe-tts-panel/", env!("CARGO_PKG_VERSION")))
+        .connect_timeout(std::time::Duration::from_secs(20));
+
+    // Explicitly apply Windows Registry system proxy if no proxy env var is set,
+    // ensuring Clash / Mihomo / v2ray system proxies work reliably when double-clicked.
+    #[cfg(target_os = "windows")]
+    if std::env::var_os("HTTPS_PROXY").is_none()
+        && std::env::var_os("https_proxy").is_none()
+        && std::env::var_os("ALL_PROXY").is_none()
+    {
+        if let Some(proxy_url) = read_windows_system_proxy() {
+            if let Ok(proxy) = reqwest::Proxy::all(&proxy_url) {
+                builder = builder.proxy(proxy);
+            }
+        }
+    }
+
+    builder
+        .build()
+        .map_err(|e| format!("failed to build HTTP client: {e}"))
+}
+
+#[cfg(target_os = "windows")]
+fn read_windows_system_proxy() -> Option<String> {
+    use windows_sys::Win32::System::Registry::{
+        HKEY_CURRENT_USER, RRF_RT_REG_DWORD, RRF_RT_REG_SZ, RegGetValueW,
+    };
+
+    let subkey: Vec<u16> =
+        "Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings\0"
+            .encode_utf16()
+            .collect();
+
+    let enable_name: Vec<u16> = "ProxyEnable\0".encode_utf16().collect();
+    let mut enabled: u32 = 0;
+    let mut enable_size: u32 = std::mem::size_of::<u32>() as u32;
+    let st = unsafe {
+        RegGetValueW(
+            HKEY_CURRENT_USER,
+            subkey.as_ptr(),
+            enable_name.as_ptr(),
+            RRF_RT_REG_DWORD,
+            std::ptr::null_mut(),
+            (&mut enabled as *mut u32).cast(),
+            &mut enable_size,
+        )
+    };
+    if st != 0 || enabled == 0 {
+        return None;
+    }
+
+    let server_name: Vec<u16> = "ProxyServer\0".encode_utf16().collect();
+    let mut buf = vec![0u16; 512];
+    let mut buf_bytes = (buf.len() * 2) as u32;
+    let st2 = unsafe {
+        RegGetValueW(
+            HKEY_CURRENT_USER,
+            subkey.as_ptr(),
+            server_name.as_ptr(),
+            RRF_RT_REG_SZ,
+            std::ptr::null_mut(),
+            buf.as_mut_ptr().cast(),
+            &mut buf_bytes,
+        )
+    };
+    if st2 != 0 || buf_bytes == 0 {
+        return None;
+    }
+    let len = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());
+    let raw = String::from_utf16_lossy(&buf[..len]).trim().to_string();
+    if raw.is_empty() {
+        return None;
+    }
+
+    // Handle either `127.0.0.1:7890` or `http=127.0.0.1:7890;https=127.0.0.1:7890`.
+    let picked = if raw.contains('=') {
+        raw.split(';')
+            .find_map(|part| {
+                let (k, v) = part.split_once('=')?;
+                if k.trim().eq_ignore_ascii_case("https") {
+                    Some(v.trim().to_string())
+                } else {
+                    None
+                }
+            })
+            .or_else(|| {
+                raw.split(';').find_map(|part| {
+                    let (k, v) = part.split_once('=')?;
+                    if k.trim().eq_ignore_ascii_case("http") {
+                        Some(v.trim().to_string())
+                    } else {
+                        None
+                    }
+                })
+            })?
+    } else {
+        raw
+    };
+
+    if picked.contains("://") {
+        Some(picked)
+    } else {
+        Some(format!("http://{picked}"))
     }
 }

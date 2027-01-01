@@ -680,6 +680,53 @@
   }
   .toast.show { opacity: 1; transform: translateY(0); }
   .toast.error { background: var(--danger); color: #fff; }
+
+  .unsaved-bar {
+    position: fixed;
+    left: 50%;
+    bottom: 20px;
+    transform: translateX(-50%) translateY(18px);
+    z-index: 90;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 10px 14px 10px 18px;
+    border-radius: 12px;
+    background: var(--surface);
+    border: 1.5px solid var(--accent);
+    box-shadow: 0 10px 32px rgba(0, 0, 0, 0.24);
+    opacity: 0;
+    pointer-events: none;
+    transition: all 0.18s ease;
+  }
+  .unsaved-bar.show {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translateX(-50%) translateY(0);
+  }
+  .link-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 10px;
+  }
+  .ext-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--accent);
+    text-decoration: none;
+    padding: 4px 10px;
+    border-radius: var(--radius-ctrl);
+    background: var(--accent-soft);
+    cursor: pointer;
+    border: none;
+    font-family: inherit;
+    transition: opacity 0.12s;
+  }
+  .ext-link:hover { opacity: 0.82; text-decoration: underline; }
 </style>
 </head>
 <body>
@@ -984,19 +1031,39 @@
 
         <div class="card">
           <div class="card-title">DSH (`dsh-mimo-speak`) <span class="badge ok">支持逐句流式播放 + Esc 打断</span></div>
-          <p class="row-hint" style="margin-bottom:10px;">打开 DSH「设置 → 语音合成」，将「接口地址」改为下方地址即可直接切换离线（点击「重置」随时切回官方云端）：</p>
+          <p class="row-hint" style="margin-bottom:10px;">在 DSH 安装 <code>dsh-mimo-speak</code> 后，打开「设置 → 语音合成」，将「接口地址」改为下方地址即可直接切换离线（点击「重置」随时切回官方云端）：</p>
           <div class="code-box">
             <span id="url-dsh">http://127.0.0.1:18765/v1</span>
             <button class="btn btn-sm" onclick="copyTextById('url-dsh')">复制</button>
           </div>
+          <div class="link-row">
+            <button class="ext-link" onclick="openExternal('https://github.com/F-YXL/dsh-mimo-speak')">🔗 dsh-mimo-speak 插件仓库 ↗</button>
+            <button class="ext-link" onclick="openExternal('https://github.com/deepseek-ai/deepseek-harness')">🔗 DeepSeek Harness (DSH) ↗</button>
+          </div>
         </div>
 
         <div class="card">
-          <div class="card-title">Pot (`pot-mimo-tts`) & Bob (`bob-mimo-tts`)</div>
-          <p class="row-hint" style="margin-bottom:10px;">将插件的 API Endpoint 指向下方完整路径，API Key 任意填写非空字符即可：</p>
+          <div class="card-title">Pot (`pot-mimo-tts`) &amp; Bob (`bob-mimo-tts`)</div>
+          <p class="row-hint" style="margin-bottom:10px;">安装对应 MiMo TTS 插件后，将插件的 API Endpoint 指向下方完整路径，API Key 任意填写非空字符（如 <code>local</code>）即可：</p>
           <div class="code-box">
             <span id="url-mimo">http://127.0.0.1:18765/v1/chat/completions</span>
             <button class="btn btn-sm" onclick="copyTextById('url-mimo')">复制</button>
+          </div>
+          <div class="link-row">
+            <button class="ext-link" onclick="openExternal('https://github.com/strange2000/pot-mimo-tts')">🪟 pot-mimo-tts (Windows Pot) ↗</button>
+            <button class="ext-link" onclick="openExternal('https://github.com/strange2000/bob-mimo-tts')">🍎 bob-mimo-tts (macOS Bob) ↗</button>
+            <button class="ext-link" onclick="openExternal('https://github.com/pot-app/pot-desktop')">🔗 Pot 官网仓库 ↗</button>
+            <button class="ext-link" onclick="openExternal('https://bobtranslate.com')">🔗 Bob 官网 ↗</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">相关项目与上游开源引擎</div>
+          <p class="row-hint" style="margin-bottom:6px;">本项目及内置模型全部采用 Apache-2.0 协议，个人与商业项目均可免费使用：</p>
+          <div class="link-row">
+            <button class="ext-link" onclick="openExternal('https://github.com/strange2000/koe-tts-panel')">🎙️ koe-tts-panel 主页 ↗</button>
+            <button class="ext-link" onclick="openExternal('https://github.com/kevinzhow/mili-tts')">🌾 mili-tts (中/英引擎) ↗</button>
+            <button class="ext-link" onclick="openExternal('https://github.com/simulacra-inc/chibi-tts')">🌸 chibi-tts (日语引擎) ↗</button>
           </div>
         </div>
       </section>
@@ -1004,6 +1071,12 @@
   </div>
 </div>
 
+<div class="unsaved-bar" id="unsaved-bar">
+  <span class="dot warn"></span>
+  <span style="font-size:13px;font-weight:500;">有未保存的设置更改</span>
+  <button class="btn btn-sm" onclick="discardSettings()">放弃</button>
+  <button class="btn btn-primary btn-sm" onclick="saveSettings()">保存设置</button>
+</div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -1021,6 +1094,9 @@
   let currentDictLang = "zh";
   let lastWavUrl = null;
   let dlPollTimer = null;
+  let activeView = "studio";
+  let anyModelReady = false;
+  let settingsDirty = false;
 
   const DICT_HINTS = {
     zh: "每行一条：<词组><TAB><带数字声调拼音>[<TAB>literal]。例如：重行\\tchong2 hang2",
@@ -1043,12 +1119,39 @@
     el._t = setTimeout(() => { el.className = "toast"; }, 2800);
   }
 
+  function updateMissingBanner() {
+    document.getElementById("missing-banner").classList.toggle("hidden", anyModelReady || activeView === "models");
+  }
+
+  function setSettingsDirty(dirty) {
+    settingsDirty = dirty;
+    document.getElementById("unsaved-bar").classList.toggle("show", dirty && activeView === "settings");
+  }
+
   window.switchView = function(name) {
+    activeView = name;
     document.querySelectorAll(".view").forEach(v => v.classList.toggle("active", v.id === "view-" + name));
     document.querySelectorAll("[data-view]").forEach(b => b.classList.toggle("active", b.dataset.view === name));
+    updateMissingBanner();
+    setSettingsDirty(settingsDirty);
     if (name === "models") refreshModels();
     if (name === "dicts") loadDict(currentDictLang);
     if (name === "settings") loadSettings();
+  };
+
+  window.openExternal = async function(url) {
+    const plat = document.documentElement.dataset.platform;
+    if (plat === "macos" || plat === "winui") {
+      try {
+        await fetch("/api/open-url", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ url })
+        });
+        return;
+      } catch {}
+    }
+    window.open(url, "_blank", "noopener,noreferrer");
   };
 
   document.querySelectorAll("[data-view]").forEach(btn => {
@@ -1096,13 +1199,13 @@
       const health = await hRes.json();
       const vData = await vRes.json();
 
-      const anyReady = (health.models || []).some(m => m.ready);
-      document.getElementById("missing-banner").classList.toggle("hidden", anyReady);
+      anyModelReady = (health.models || []).some(m => m.ready);
+      updateMissingBanner();
       document.getElementById("sidebar-version").textContent = "v" + health.version;
       document.getElementById("side-addr").textContent = health.bind_addr;
-      document.getElementById("side-dot").className = "dot" + (anyReady ? "" : " warn");
-      document.getElementById("side-status").textContent = anyReady ? "服务运行中" : "等待下载模型";
-      document.getElementById("web-status-text").textContent = (anyReady ? "运行中 · " : "待下载模型 · ") + health.bind_addr;
+      document.getElementById("side-dot").className = "dot" + (anyModelReady ? "" : " warn");
+      document.getElementById("side-status").textContent = anyModelReady ? "服务运行中" : "等待下载模型";
+      document.getElementById("web-status-text").textContent = (anyModelReady ? "运行中 · " : "待下载模型 · ") + health.bind_addr;
 
       const base = health.base_url || ("http://" + health.bind_addr);
       document.getElementById("url-openai").textContent = base + "/v1";
@@ -1324,7 +1427,53 @@
       `;
       list.appendChild(row);
     });
+    list.querySelectorAll("[data-alias-key]").forEach(el => {
+      el.addEventListener("input", () => setSettingsDirty(true));
+    });
+    setSettingsDirty(false);
   }
+
+  window.discardSettings = function() {
+    loadSettings();
+    toast("已放弃未保存的更改");
+  };
+
+  async function applyInstantConfigPatch(patch, label) {
+    if (!currentConfig) {
+      const r = await fetch("/api/config");
+      currentConfig = (await r.json()).config;
+    }
+    const payload = { ...currentConfig, ...patch };
+    const res = await fetch("/api/config", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) return toast(data?.error?.message || "保存失败", true);
+    currentConfig = data.config;
+    syncBrandIcon(currentConfig.app_icon_theme || "auto");
+    toast("已立即生效：" + label);
+  }
+
+  document.getElementById("cfg-tray-icon").addEventListener("change", (e) => {
+    const optText = e.target.options[e.target.selectedIndex]?.textContent || e.target.value;
+    applyInstantConfigPatch({ tray_icon_mode: e.target.value }, optText);
+  });
+  document.getElementById("cfg-app-icon").addEventListener("change", (e) => {
+    const optText = e.target.options[e.target.selectedIndex]?.textContent || e.target.value;
+    applyInstantConfigPatch({ app_icon_theme: e.target.value }, optText);
+  });
+  document.getElementById("cfg-open-start").addEventListener("change", (e) => {
+    applyInstantConfigPatch({ open_on_start: e.target.checked }, e.target.checked ? "启动时自动打开面板" : "启动时静默缩在托盘");
+  });
+  document.getElementById("mirror-select").addEventListener("change", (e) => {
+    const optText = e.target.options[e.target.selectedIndex]?.textContent || e.target.value;
+    applyInstantConfigPatch({ hf_mirror: e.target.value }, optText);
+  });
+  ["cfg-host", "cfg-port", "cfg-def-zh", "cfg-def-ja"].forEach(id => {
+    document.getElementById(id).addEventListener("input", () => setSettingsDirty(true));
+  });
 
   window.saveSettings = async function() {
     if (!currentConfig) return;
@@ -1351,6 +1500,7 @@
     const data = await res.json().catch(() => ({}));
     if (!res.ok) return toast(data?.error?.message || "保存失败", true);
     currentConfig = data.config;
+    setSettingsDirty(false);
     syncBrandIcon(currentConfig.app_icon_theme || "auto");
     toast(data.restart_required ? "设置已保存（修改端口需重启生效）" : "设置已保存并立即生效");
   };

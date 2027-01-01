@@ -88,6 +88,7 @@ pub fn build_router(state: AppState) -> Router {
         .route("/api/reload", post(reload_engines))
         .route("/api/synthesize", post(panel_synthesize))
         .route("/api/open-data-dir", post(open_data_dir))
+        .route("/api/open-url", post(open_external_url))
         .layer(cors)
         .with_state(state)
 }
@@ -639,6 +640,22 @@ async fn open_data_dir(State(state): State<AppState>) -> Response {
     match open::that(&state.paths.root) {
         Ok(_) => Json(serde_json::json!({ "ok": true })).into_response(),
         Err(e) => json_error(StatusCode::INTERNAL_SERVER_ERROR, &format!("failed to open dir: {e}")),
+    }
+}
+
+#[derive(Deserialize)]
+struct OpenUrlRequest {
+    url: String,
+}
+
+async fn open_external_url(Json(req): Json<OpenUrlRequest>) -> Response {
+    let url = req.url.trim();
+    if !url.starts_with("https://") && !url.starts_with("http://") {
+        return json_error(StatusCode::BAD_REQUEST, "only http(s) URLs are allowed");
+    }
+    match open::that(url) {
+        Ok(_) => Json(serde_json::json!({ "ok": true })).into_response(),
+        Err(e) => json_error(StatusCode::INTERNAL_SERVER_ERROR, &format!("failed to open URL: {e}")),
     }
 }
 
