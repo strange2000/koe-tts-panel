@@ -17,8 +17,13 @@ pub enum EngineKind {
     Chibi,
     PiperKo,
     PiperFr,
+    PiperFrUpmc,
+    PiperFrTom,
     PiperEs,
+    PiperEsSharvard,
+    PiperEsClaude,
     PiperPt,
+    PiperPtCadu,
 }
 
 impl EngineKind {
@@ -28,16 +33,18 @@ impl EngineKind {
             Self::Chibi => "chibi",
             Self::PiperKo => "piper_ko",
             Self::PiperFr => "piper_fr",
+            Self::PiperFrUpmc => "piper_fr_upmc",
+            Self::PiperFrTom => "piper_fr_tom",
             Self::PiperEs => "piper_es",
+            Self::PiperEsSharvard => "piper_es_sharvard",
+            Self::PiperEsClaude => "piper_es_claude",
             Self::PiperPt => "piper_pt",
+            Self::PiperPtCadu => "piper_pt_cadu",
         }
     }
 
     pub const fn is_piper(self) -> bool {
-        matches!(
-            self,
-            Self::PiperKo | Self::PiperFr | Self::PiperEs | Self::PiperPt
-        )
+        !matches!(self, Self::Mili | Self::Chibi)
     }
 }
 
@@ -168,6 +175,42 @@ pub const ARTIFACTS: &[ModelArtifact] = &[
         sha256: None,
     },
     ModelArtifact {
+        engine: EngineKind::PiperFrUpmc,
+        id: "piper-fr-upmc-onnx",
+        repo: "rhasspy/piper-voices",
+        remote_path: "fr/fr_FR/upmc/medium/fr_FR-upmc-medium.onnx",
+        local_name: "fr_FR-upmc-medium.onnx",
+        expected_bytes: 76_753_841,
+        sha256: Some("5fb1f33170653efe62f5d209d7c89743c5402e24e6010cb0b66cd39ec836e315"),
+    },
+    ModelArtifact {
+        engine: EngineKind::PiperFrUpmc,
+        id: "piper-fr-upmc-json",
+        repo: "rhasspy/piper-voices",
+        remote_path: "fr/fr_FR/upmc/medium/fr_FR-upmc-medium.onnx.json",
+        local_name: "fr_FR-upmc-medium.onnx.json",
+        expected_bytes: 6_307,
+        sha256: None,
+    },
+    ModelArtifact {
+        engine: EngineKind::PiperFrTom,
+        id: "piper-fr-tom-onnx",
+        repo: "rhasspy/piper-voices",
+        remote_path: "fr/fr_FR/tom/medium/fr_FR-tom-medium.onnx",
+        local_name: "fr_FR-tom-medium.onnx",
+        expected_bytes: 63_511_038,
+        sha256: Some("bf65074ccdeeeeaa832e75edb1c0a513c01c9a972bdf085ff8a6e71ea234fd41"),
+    },
+    ModelArtifact {
+        engine: EngineKind::PiperFrTom,
+        id: "piper-fr-tom-json",
+        repo: "rhasspy/piper-voices",
+        remote_path: "fr/fr_FR/tom/medium/fr_FR-tom-medium.onnx.json",
+        local_name: "fr_FR-tom-medium.onnx.json",
+        expected_bytes: 4_959,
+        sha256: None,
+    },
+    ModelArtifact {
         engine: EngineKind::PiperEs,
         id: "piper-es-onnx",
         repo: "rhasspy/piper-voices",
@@ -183,6 +226,42 @@ pub const ARTIFACTS: &[ModelArtifact] = &[
         remote_path: "es/es_ES/davefx/medium/es_ES-davefx-medium.onnx.json",
         local_name: "es_ES-davefx-medium.onnx.json",
         expected_bytes: 6_175,
+        sha256: None,
+    },
+    ModelArtifact {
+        engine: EngineKind::PiperEsSharvard,
+        id: "piper-es-sharvard-onnx",
+        repo: "rhasspy/piper-voices",
+        remote_path: "es/es_ES/sharvard/medium/es_ES-sharvard-medium.onnx",
+        local_name: "es_ES-sharvard-medium.onnx",
+        expected_bytes: 76_753_841,
+        sha256: Some("234dc4cf0fdb53ccb76b9b2c4d7ef1330364762674c1b78c1b62d8608c528a54"),
+    },
+    ModelArtifact {
+        engine: EngineKind::PiperEsSharvard,
+        id: "piper-es-sharvard-json",
+        repo: "rhasspy/piper-voices",
+        remote_path: "es/es_ES/sharvard/medium/es_ES-sharvard-medium.onnx.json",
+        local_name: "es_ES-sharvard-medium.onnx.json",
+        expected_bytes: 6_160,
+        sha256: None,
+    },
+    ModelArtifact {
+        engine: EngineKind::PiperEsClaude,
+        id: "piper-es-claude-onnx",
+        repo: "rhasspy/piper-voices",
+        remote_path: "es/es_MX/claude/high/es_MX-claude-high.onnx",
+        local_name: "es_MX-claude-high.onnx",
+        expected_bytes: 63_122_309,
+        sha256: Some("3ef40a71ea63852cd8ab7e6fa7d2ecdcfa67a0b47c9c48e3f10e02ee02083ea0"),
+    },
+    ModelArtifact {
+        engine: EngineKind::PiperEsClaude,
+        id: "piper-es-claude-json",
+        repo: "rhasspy/piper-voices",
+        remote_path: "es/es_MX/claude/high/es_MX-claude-high.onnx.json",
+        local_name: "es_MX-claude-high.onnx.json",
+        expected_bytes: 4_963,
         sha256: None,
     },
     ModelArtifact {
@@ -203,16 +282,31 @@ pub const ARTIFACTS: &[ModelArtifact] = &[
         expected_bytes: 6_257,
         sha256: None,
     },
+    ModelArtifact {
+        engine: EngineKind::PiperPtCadu,
+        id: "piper-pt-cadu-onnx",
+        repo: "rhasspy/piper-voices",
+        remote_path: "pt/pt_BR/cadu/medium/pt_BR-cadu-medium.onnx",
+        local_name: "pt_BR-cadu-medium.onnx",
+        expected_bytes: 63_221_984,
+        sha256: Some("d5a662e3f606d5a49dd29ba9ce90c304ae45dd9543f8b0c773bcb0de282499de"),
+    },
+    ModelArtifact {
+        engine: EngineKind::PiperPtCadu,
+        id: "piper-pt-cadu-json",
+        repo: "rhasspy/piper-voices",
+        remote_path: "pt/pt_BR/cadu/medium/pt_BR-cadu-medium.onnx.json",
+        local_name: "pt_BR-cadu-medium.onnx.json",
+        expected_bytes: 6_256,
+        sha256: None,
+    },
 ];
 
 pub fn artifact_local_path(paths: &AppPaths, a: &ModelArtifact) -> PathBuf {
     match a.engine {
         EngineKind::Mili => paths.mili_dir.join(a.local_name),
         EngineKind::Chibi => paths.chibi_dir.join(a.local_name),
-        EngineKind::PiperKo
-        | EngineKind::PiperFr
-        | EngineKind::PiperEs
-        | EngineKind::PiperPt => paths.piper_dir.join(a.local_name),
+        _ => paths.piper_dir.join(a.local_name),
     }
 }
 
@@ -222,8 +316,13 @@ pub fn artifacts_for_filter(filter: &str) -> Vec<&'static ModelArtifact> {
         "chibi" => ARTIFACTS.iter().filter(|a| a.engine == EngineKind::Chibi).collect(),
         "piper_ko" => ARTIFACTS.iter().filter(|a| a.engine == EngineKind::PiperKo).collect(),
         "piper_fr" => ARTIFACTS.iter().filter(|a| a.engine == EngineKind::PiperFr).collect(),
+        "piper_fr_upmc" => ARTIFACTS.iter().filter(|a| a.engine == EngineKind::PiperFrUpmc).collect(),
+        "piper_fr_tom" => ARTIFACTS.iter().filter(|a| a.engine == EngineKind::PiperFrTom).collect(),
         "piper_es" => ARTIFACTS.iter().filter(|a| a.engine == EngineKind::PiperEs).collect(),
+        "piper_es_sharvard" => ARTIFACTS.iter().filter(|a| a.engine == EngineKind::PiperEsSharvard).collect(),
+        "piper_es_claude" => ARTIFACTS.iter().filter(|a| a.engine == EngineKind::PiperEsClaude).collect(),
         "piper_pt" => ARTIFACTS.iter().filter(|a| a.engine == EngineKind::PiperPt).collect(),
+        "piper_pt_cadu" => ARTIFACTS.iter().filter(|a| a.engine == EngineKind::PiperPtCadu).collect(),
         // Default "all" downloads only the lightweight pure-Rust core engines (~19 MB).
         _ => ARTIFACTS
             .iter()
@@ -301,7 +400,7 @@ pub fn inspect_engine_statuses(paths: &AppPaths) -> Vec<EngineModelStatus> {
         ),
         (
             EngineKind::PiperKo,
-            "Piper · 韩语 (KSS)",
+            "KSS · 韩语女声",
             vec!["ko".into()],
             "MIT",
             true,
@@ -309,7 +408,23 @@ pub fn inspect_engine_statuses(paths: &AppPaths) -> Vec<EngineModelStatus> {
         ),
         (
             EngineKind::PiperFr,
-            "Piper · 法语 (Siwis)",
+            "Siwis · 法语女声",
+            vec!["fr".into()],
+            "MIT",
+            true,
+            true,
+        ),
+        (
+            EngineKind::PiperFrUpmc,
+            "UPMC · 法语男女双声 (Jessica + Pierre)",
+            vec!["fr".into()],
+            "MIT",
+            true,
+            true,
+        ),
+        (
+            EngineKind::PiperFrTom,
+            "Tom · 法语男声",
             vec!["fr".into()],
             "MIT",
             true,
@@ -317,7 +432,23 @@ pub fn inspect_engine_statuses(paths: &AppPaths) -> Vec<EngineModelStatus> {
         ),
         (
             EngineKind::PiperEs,
-            "Piper · 西班牙语 (DaveFX)",
+            "DaveFX · 西班牙语男声",
+            vec!["es".into()],
+            "MIT",
+            true,
+            true,
+        ),
+        (
+            EngineKind::PiperEsSharvard,
+            "Sharvard · 西班牙语男女双声",
+            vec!["es".into()],
+            "MIT",
+            true,
+            true,
+        ),
+        (
+            EngineKind::PiperEsClaude,
+            "Claude · 拉美西语女声 (High)",
             vec!["es".into()],
             "MIT",
             true,
@@ -325,7 +456,15 @@ pub fn inspect_engine_statuses(paths: &AppPaths) -> Vec<EngineModelStatus> {
         ),
         (
             EngineKind::PiperPt,
-            "Piper · 葡萄牙语 (Faber)",
+            "Faber · 葡萄牙语男声",
+            vec!["pt".into()],
+            "MIT",
+            true,
+            true,
+        ),
+        (
+            EngineKind::PiperPtCadu,
+            "Cadu · 葡萄牙语男声",
             vec!["pt".into()],
             "MIT",
             true,

@@ -31,6 +31,9 @@ pub struct AppConfig {
     pub default_ja_voice: String,
     /// Global speaking speed multiplier (`1.0` uses per-language calibrated defaults).
     pub default_speed: f32,
+    /// Easter egg: route English text to Japanese `chibi-tts` for fun Katakana/Japanglish pronunciation.
+    #[serde(default)]
+    pub japanglish_easter_egg: bool,
     /// Mapping of external client voice names (MiMo / OpenAI) to local voice IDs.
     pub voice_aliases: BTreeMap<String, String>,
     /// Preserves unknown fields written by newer versions (e.g. dual-OS shared drives)
@@ -72,6 +75,7 @@ impl Default for AppConfig {
             default_zh_en_voice: "suqing".into(),
             default_ja_voice: "mio".into(),
             default_speed: 1.0,
+            japanglish_easter_egg: false,
             voice_aliases,
             extra: BTreeMap::new(),
         }

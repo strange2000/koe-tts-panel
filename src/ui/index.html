@@ -1392,6 +1392,14 @@
 
           <div class="group-row">
             <div>
+              <div class="row-label">🌸 彩蛋：用日语引擎朗读英文（日式英语 / Japanglish）</div>
+              <div class="row-hint">开启后，自动路由遇到纯英文（以及日英混排）时会交给日语 chibi-tts 用日式口音朗读（立即生效）。</div>
+            </div>
+            <label class="switch"><input type="checkbox" id="cfg-japanglish" /><span class="slider"></span></label>
+          </div>
+
+          <div class="group-row">
+            <div>
               <div class="row-label">便携数据目录</div>
               <div class="row-hint" id="cfg-data-dir">-</div>
             </div>
@@ -1541,22 +1549,25 @@
     ja: "每行一条：<表记><TAB><片假名与重音核 '>。例如：箸\\tハ'シ  /  橋\\tハシ'"
   };
 
+  let cachedVoices = [];
+
   const SAMPLES = {
-    zh: { text: "今天是新的一天，离线语音合成就在你的电脑上安静运行，一行人去中国银行办业务。", voice: null },
-    cs: { text: "这个 local audio pipeline 的 latency 非常低，不仅支持纯 CPU 离线推理，还能瞬间热切换多个 voice。", voice: null },
-    en: { text: "Have you ever noticed how quiet and fast local speech synthesis feels when everything runs right on your own device?", voice: null },
-    ja: { text: "こんにちは！今日はとてもいい天気ですね。ローカルで動く軽量な音声合成をテストしています。", voice: null },
-    ko: { text: "안녕하세요! 오늘 날씨가 정말 좋네요. 로컬에서 빠르게 동작하는 오프라인 음성 합성을 테스트하고 있습니다.", voice: "piper_ko" },
-    fr: { text: "Bonjour ! Il fait très beau aujourd'hui. Nous testons la synthèse vocale hors ligne directement sur votre ordinateur.", voice: "piper_fr" },
-    es: { text: "¡Hola! Hace un día estupendo. Estamos probando la síntesis de voz sin conexión directamente en tu ordenador.", voice: "piper_es" },
-    pt: { text: "Olá! Hoje o dia está ótimo. Estamos testando a síntese de voz offline diretamente no seu computador.", voice: "piper_pt" }
+    zh: { text: "今天是新的一天，离线语音合成就在你的电脑上安静运行，一行人去中国银行办业务。", lang: null },
+    cs: { text: "这个 local audio pipeline 的 latency 非常低，不仅支持纯 CPU 离线推理，还能瞬间热切换多个 voice。", lang: null },
+    en: { text: "Have you ever noticed how quiet and fast local speech synthesis feels when everything runs right on your own device?", lang: null },
+    ja: { text: "こんにちは！今日はとてもいい天気ですね。ローカルで動く軽量な音声合成をテストしています。", lang: null },
+    japanglish: { text: "Hello everyone! Today we are testing Japanglish local TTS in Koe TTS Panel.", lang: "japanglish" },
+    ko: { text: "안녕하세요! 오늘 날씨가 정말 좋네요. 로컬에서 빠르게 동작하는 오프라인 음성 합성을 테스트하고 있습니다.", lang: "ko" },
+    fr: { text: "Bonjour ! Il fait très beau aujourd'hui. Nous testons la synthèse vocale hors ligne directement sur votre ordinateur.", lang: "fr" },
+    es: { text: "¡Hola! Hace un día estupendo. Estamos probando la síntesis de voz sin conexión directamente en tu ordenador.", lang: "es" },
+    pt: { text: "Olá! Hoje o dia está ótimo. Estamos testando a síntese de voz offline diretamente no seu computador.", lang: "pt" }
   };
 
   const EXTRA_SAMPLE_CHIPS = [
-    { key: "ko", voice: "piper_ko", label: "한국어 샘플" },
-    { key: "fr", voice: "piper_fr", label: "Français" },
-    { key: "es", voice: "piper_es", label: "Español" },
-    { key: "pt", voice: "piper_pt", label: "Português" }
+    { key: "ko", lang: "ko", label: "한국어 샘플" },
+    { key: "fr", lang: "fr", label: "Français" },
+    { key: "es", lang: "es", label: "Español" },
+    { key: "pt", lang: "pt", label: "Português" }
   ];
 
   function toast(msg, isError = false) {
@@ -1654,9 +1665,17 @@
     if (!item) return;
     document.getElementById("studio-text").value = item.text;
     const sel = document.getElementById("studio-voice");
-    if (item.voice && [...sel.options].some(o => o.value === item.voice)) {
-      sel.value = item.voice;
-    } else if (!item.voice && sel.value && sel.value.startsWith("piper_")) {
+    if (item.lang === "japanglish") {
+      sel.value = "auto";
+    } else if (item.lang) {
+      const curVoice = cachedVoices.find(v => v.id === sel.value);
+      if (!curVoice || !(curVoice.languages || []).includes(item.lang)) {
+        const match = cachedVoices.find(v => v.engine === "piper" && (v.languages || []).includes(item.lang));
+        if (match && [...sel.options].some(o => o.value === match.id)) {
+          sel.value = match.id;
+        }
+      }
+    } else if (sel.value && sel.value.startsWith("piper_")) {
       sel.value = "auto";
     }
   };
@@ -1664,21 +1683,65 @@
   function renderStudioSampleChips(voices) {
     const row = document.getElementById("studio-samples");
     if (!row) return;
-    const installedIds = new Set((voices || []).map(v => v.id));
+    const installedLangs = new Set();
+    (voices || []).forEach(v => {
+      if (v.engine === "piper") {
+        (v.languages || []).forEach(l => installedLangs.add(l));
+      }
+    });
     const chips = [
       { key: "zh", label: "中文示例" },
       { key: "cs", label: "中英混排" },
       { key: "en", label: "English" },
       { key: "ja", label: "日本語サンプル" }
     ];
+    if (currentConfig && currentConfig.japanglish_easter_egg) {
+      chips.push({ key: "japanglish", label: "🌸 Japanglish" });
+    }
     EXTRA_SAMPLE_CHIPS.forEach(c => {
-      if (installedIds.has(c.voice)) {
+      if (installedLangs.has(c.lang)) {
         chips.push({ key: c.key, label: c.label });
       }
     });
     row.innerHTML = chips
       .map(c => `<button class="chip" onclick="fillSample('${c.key}')">${c.label}</button>`)
       .join("");
+  }
+
+  function renderGroupedVoiceSelector(voices) {
+    const sel = document.getElementById("studio-voice");
+    const prev = sel.value;
+    sel.innerHTML = '<option value="auto">自动按语种选择</option>';
+    const groupDefs = [
+      { key: "mili", label: "中文 / 英文 · mili-tts", match: v => v.engine === "mili" },
+      { key: "chibi", label: "日语 · chibi-tts", match: v => v.engine === "chibi" },
+      { key: "ko", label: "🇰🇷 韩语 · Piper", match: v => v.engine === "piper" && (v.languages || []).includes("ko") },
+      { key: "fr", label: "🇫🇷 法语 · Piper", match: v => v.engine === "piper" && (v.languages || []).includes("fr") },
+      { key: "es", label: "🇪🇸 西班牙语 · Piper", match: v => v.engine === "piper" && (v.languages || []).includes("es") },
+      { key: "pt", label: "🇵🇹 葡萄牙语 · Piper", match: v => v.engine === "piper" && (v.languages || []).includes("pt") }
+    ];
+    const used = new Set();
+    groupDefs.forEach(g => {
+      const list = (voices || []).filter(v => g.match(v));
+      if (!list.length) return;
+      const og = document.createElement("optgroup");
+      og.label = g.label;
+      list.forEach(v => {
+        used.add(v.id);
+        const opt = document.createElement("option");
+        opt.value = v.id;
+        opt.textContent = v.name;
+        og.appendChild(opt);
+      });
+      sel.appendChild(og);
+    });
+    (voices || []).filter(v => !used.has(v.id)).forEach(v => {
+      const opt = document.createElement("option");
+      opt.value = v.id;
+      opt.textContent = `${v.name} [${v.engine}]`;
+      sel.appendChild(opt);
+    });
+    if ([...sel.options].some(o => o.value === prev)) sel.value = prev;
   }
 
   async function refreshHealthAndVoices() {
@@ -1703,17 +1766,9 @@
       document.getElementById("url-dsh").textContent = base + "/v1";
       document.getElementById("url-mimo").textContent = base + "/v1/chat/completions";
 
-      const sel = document.getElementById("studio-voice");
-      const prev = sel.value;
-      sel.innerHTML = '<option value="auto">自动按语种选择</option>';
-      (vData.voices || []).forEach(v => {
-        const opt = document.createElement("option");
-        opt.value = v.id;
-        opt.textContent = `${v.name} [${v.engine}]`;
-        sel.appendChild(opt);
-      });
-      if ([...sel.options].some(o => o.value === prev)) sel.value = prev;
-      renderStudioSampleChips(vData.voices || []);
+      cachedVoices = vData.voices || [];
+      renderGroupedVoiceSelector(cachedVoices);
+      renderStudioSampleChips(cachedVoices);
 
       if (health.download && health.download.active) {
         startDownloadPolling();
@@ -1904,31 +1959,74 @@
     }
     const grid = document.getElementById("models-grid");
     grid.innerHTML = "";
-    (data.models || []).forEach(m => {
+    const models = data.models || [];
+    const coreModels = models.filter(m => !m.optional);
+    const optModels = models.filter(m => m.optional);
+
+    // 1. Core lightweight engines (mili-tts, chibi-tts)
+    coreModels.forEach(m => {
       const mb = (m.expected_bytes / 1048576).toFixed(1);
       const curMb = (m.installed_bytes / 1048576).toFixed(1);
       const card = document.createElement("div");
       card.className = "card";
       card.style.marginBottom = "0";
-      const tierBadge = m.optional
-        ? `<span class="badge">多语种扩展 · 可选</span>`
-        : `<span class="badge">轻量默认</span>`;
-      const rtLine = m.requires_onnx
-        ? `<br/>ONNX 运行时：${m.runtime_ready ? "已就绪（删除最后一个多语种时自动清理）" : "未安装（下载时自动拉取并校验）"}`
-        : "";
       card.innerHTML = `
         <div class="card-title">
-          <span style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">${m.name} ${tierBadge}</span>
+          <span style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">${m.name} <span class="badge">轻量默认</span></span>
           <span class="badge ${m.ready ? "ok" : "warn"}">${m.ready ? "已就绪" : "未下载"}</span>
         </div>
         <div class="row-hint" style="margin-bottom:12px;">
           语种：${m.languages.join(" / ").toUpperCase()} · 协议：${m.license}<br/>
-          体积：${curMb} / ${mb} MB（${m.downloaded_files}/${m.total_files} 文件）${rtLine}
+          体积：${curMb} / ${mb} MB（${m.downloaded_files}/${m.total_files} 文件）
         </div>
         <div style="display:flex;gap:8px;">
-          <button class="btn btn-primary btn-sm" onclick="startDownload('${m.id}')">${m.ready ? "重新校验" : (m.optional ? "按需下载" : "下载模型")}</button>
+          <button class="btn btn-primary btn-sm" onclick="startDownload('${m.id}')">${m.ready ? "重新校验" : "下载模型"}</button>
           ${m.downloaded_files > 0 ? `<button class="btn btn-danger btn-sm" onclick="deleteModels('${m.id}', this)">删除</button>` : ""}
         </div>
+      `;
+      grid.appendChild(card);
+    });
+
+    // 2. Opt-in Piper multilingual packs grouped into 1 card per language
+    const langMeta = [
+      { code: "ko", title: "🇰🇷 韩语 · Piper (KO)" },
+      { code: "fr", title: "🇫🇷 法语 · Piper (FR)" },
+      { code: "es", title: "🇪🇸 西班牙语 · Piper (ES)" },
+      { code: "pt", title: "🇵🇹 葡萄牙语 · Piper (PT)" }
+    ];
+    langMeta.forEach(lm => {
+      const items = optModels.filter(m => (m.languages || []).includes(lm.code));
+      if (!items.length) return;
+      const readyCount = items.filter(m => m.ready).length;
+      const rtReady = items.some(m => m.runtime_ready);
+      const card = document.createElement("div");
+      card.className = "card";
+      card.style.marginBottom = "0";
+      const rowsHtml = items.map(m => {
+        const mb = (m.expected_bytes / 1048576).toFixed(1);
+        const curMb = (m.installed_bytes / 1048576).toFixed(1);
+        return `
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-top:1px solid var(--border);">
+            <div style="min-width:0;">
+              <div style="font-size:13px;font-weight:500;">${m.name}</div>
+              <div class="row-hint" style="font-size:11.5px;">${m.ready ? `已就绪 · ${curMb} MB` : `未下载 · 约 ${mb} MB`}</div>
+            </div>
+            <div style="display:flex;gap:6px;flex-shrink:0;">
+              <button class="btn ${m.ready ? "" : "btn-primary"} btn-sm" onclick="startDownload('${m.id}')">${m.ready ? "校验" : "下载"}</button>
+              ${m.downloaded_files > 0 ? `<button class="btn btn-danger btn-sm" onclick="deleteModels('${m.id}', this)">删除</button>` : ""}
+            </div>
+          </div>
+        `;
+      }).join("");
+      card.innerHTML = `
+        <div class="card-title">
+          <span style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">${lm.title} <span class="badge">多语种扩展 · MIT</span></span>
+          <span class="badge ${readyCount > 0 ? "ok" : "warn"}">${readyCount > 0 ? `已装 ${readyCount}/${items.length}` : "未安装"}</span>
+        </div>
+        <div class="row-hint" style="margin-bottom:8px;font-size:12px;">
+          ONNX 运行时：${rtReady ? "已就绪（删光全部扩展时自动清理）" : "未安装（首次下载任一音色时自动拉取）"}
+        </div>
+        <div>${rowsHtml}</div>
       `;
       grid.appendChild(card);
     });
@@ -2086,8 +2184,10 @@
     syncIconPickerSelection(currentConfig.tray_icon_mode, currentConfig.app_icon_theme);
     document.getElementById("cfg-def-zh").value = currentConfig.default_zh_en_voice;
     document.getElementById("cfg-def-ja").value = currentConfig.default_ja_voice;
+    document.getElementById("cfg-japanglish").checked = !!currentConfig.japanglish_easter_egg;
     document.getElementById("cfg-data-dir").textContent = data.data_dir;
     syncBrandIcon(currentConfig.app_icon_theme || "auto");
+    renderStudioSampleChips(cachedVoices);
 
     const list = document.getElementById("aliases-list");
     list.innerHTML = "";
@@ -2148,6 +2248,13 @@
   document.getElementById("cfg-open-start").addEventListener("change", (e) => {
     applyInstantConfigPatch({ open_on_start: e.target.checked }, e.target.checked ? "启动时自动打开面板" : "启动时静默缩在托盘");
   });
+  document.getElementById("cfg-japanglish").addEventListener("change", async (e) => {
+    await applyInstantConfigPatch(
+      { japanglish_easter_egg: e.target.checked },
+      e.target.checked ? "已开启 🌸 日式英语彩蛋" : "已关闭日式英语彩蛋"
+    );
+    renderStudioSampleChips(cachedVoices);
+  });
   document.getElementById("cfg-auto-start").addEventListener("change", async (e) => {
     const enabled = e.target.checked;
     try {
@@ -2191,6 +2298,7 @@
       app_icon_theme: currentConfig.app_icon_theme || "auto",
       default_zh_en_voice: document.getElementById("cfg-def-zh").value.trim() || "suqing",
       default_ja_voice: document.getElementById("cfg-def-ja").value.trim() || "mio",
+      japanglish_easter_egg: document.getElementById("cfg-japanglish").checked,
       voice_aliases: aliases
     };
     const res = await fetch("/api/config", {

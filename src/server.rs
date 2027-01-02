@@ -341,7 +341,7 @@ fn apply_app_cors_headers(headers: &mut HeaderMap, origin: &str) {
     );
     headers.insert(
         header::ACCESS_CONTROL_ALLOW_HEADERS,
-        HeaderValue::from_static("content-type, api-key, authorization"),
+        HeaderValue::from_static("content-type, api-key, authorization, x-koe-lang"),
     );
     headers.insert(header::ACCESS_CONTROL_MAX_AGE, HeaderValue::from_static("600"));
     headers.insert(
@@ -499,12 +499,26 @@ struct OpenAiSpeechRequest {
     model: Option<String>,
     input: String,
     voice: Option<String>,
+    language: Option<String>,
     response_format: Option<String>,
     speed: Option<f32>,
 }
 
+fn extract_lang_hint(headers: &HeaderMap, body_lang: Option<&str>) -> Option<String> {
+    if let Some(l) = body_lang.map(str::trim).filter(|s| !s.is_empty()) {
+        return Some(l.to_string());
+    }
+    headers
+        .get("x-koe-lang")
+        .and_then(|v| v.to_str().ok())
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(ToString::to_string)
+}
+
 async fn openai_speech(
     State(state): State<AppState>,
+    headers: HeaderMap,
     Json(req): Json<OpenAiSpeechRequest>,
 ) -> Response {
     let text = req.input.trim().to_string();
@@ -514,6 +528,7 @@ async fn openai_speech(
     let cfg = state.config.read().await.clone();
     let engines = Arc::clone(&state.engines);
     let voice = req.voice.clone();
+    let lang_hint = extract_lang_hint(&headers, req.language.as_deref());
     let speed = req.speed;
     let resp_fmt = req
         .response_format
@@ -528,11 +543,18 @@ async fn openai_speech(
     let result = tokio::task::spawn_blocking(move || {
         let cancel = AtomicBool::new(false);
         let mut all_samples = Vec::new();
-        let (target, used_voice) =
-            engines.synthesize_stream(&text, voice.as_deref(), speed, &cfg, &cancel, |chunk| {
+        let (target, used_voice) = engines.synthesize_stream_with_lang(
+            &text,
+            voice.as_deref(),
+            lang_hint.as_deref(),
+            speed,
+            &cfg,
+            &cancel,
+            |chunk| {
                 all_samples.extend_from_slice(&chunk);
                 Ok(())
-            })?;
+            },
+        )?;
         let bytes = if want_pcm {
             f32_to_pcm16_le(&all_samples)
         } else if want_mp3 {
@@ -582,6 +604,7 @@ struct MimoRequest {
     #[serde(default)]
     stream: bool,
     speed: Option<f32>,
+    language: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -626,12 +649,14 @@ impl Drop for CancelOnDrop {
 
 async fn mimo_chat_completions(
     State(state): State<AppState>,
+    headers: HeaderMap,
     Json(req): Json<MimoRequest>,
 ) -> Response {
     let text = extract_mimo_text(&req.messages);
     if text.trim().is_empty() {
         return json_error(StatusCode::BAD_REQUEST, "no speakable text in messages");
     }
+    let lang_hint = extract_lang_hint(&headers, req.language.as_deref());
 
     let raw_voice = req.audio.as_ref().and_then(|a| a.voice.clone());
     if let Some(ref v) = raw_voice
@@ -659,11 +684,13 @@ async fn mimo_chat_completions(
         let cancel = Arc::new(AtomicBool::new(false));
         let cancel_worker = Arc::clone(&cancel);
         let speed = req.speed;
+        let lang_hint_stream = lang_hint.clone();
 
         tokio::task::spawn_blocking(move || {
-            let res = engines.synthesize_stream(
+            let res = engines.synthesize_stream_with_lang(
                 &text,
                 raw_voice.as_deref(),
+                lang_hint_stream.as_deref(),
                 speed,
                 &cfg,
                 &cancel_worker,
@@ -731,9 +758,10 @@ async fn mimo_chat_completions(
     let result = tokio::task::spawn_blocking(move || {
         let cancel = AtomicBool::new(false);
         let mut all_samples = Vec::new();
-        let (target, used_voice) = engines.synthesize_stream(
+        let (target, used_voice) = engines.synthesize_stream_with_lang(
             &text,
             raw_voice.as_deref(),
+            lang_hint.as_deref(),
             speed,
             &cfg,
             &cancel,

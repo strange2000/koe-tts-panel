@@ -15,7 +15,7 @@ use crate::config::AppConfig;
 use crate::engine::chibi::{ChibiJaEngine, parse_ja_user_words};
 use crate::engine::mili::MiliEngine;
 use crate::engine::piper::{
-    PiperManager, contains_korean_hangul, find_piper_spec, piper_voice_is_downloaded,
+    PiperManager, contains_korean_hangul, find_piper_spec, first_installed_piper_voice_for_lang,
 };
 use crate::paths::AppPaths;
 
@@ -236,9 +236,153 @@ impl EngineManager {
             Ok(String::new())
         }
     }
+}
 
+/// Detects CJK Unified Ideographs (Chinese Hanzi / Japanese Kanji).
+pub fn contains_cjk_hanzi(text: &str) -> bool {
+    text.chars().any(|c| {
+        matches!(
+            c as u32,
+            0x4E00..=0x9FFF | 0x3400..=0x4DBF | 0xF900..=0xFAFF
+        )
+    })
+}
+
+/// Normalizes external language codes (e.g. `fr-FR`, `zh-Hans`, `pt_BR`, `es`, `ko`, `ja`, `en`)
+/// passed via `X-Koe-Lang` or JSON `language` by clients like Bob / Pot.
+pub fn normalize_lang_hint(raw: &str) -> Option<&'static str> {
+    let norm = raw.trim().to_ascii_lowercase().replace('_', "-");
+    if norm.is_empty() || norm == "auto" {
+        return None;
+    }
+    let prefix = norm.split('-').next().unwrap_or("");
+    match prefix {
+        "zh" | "cmn" | "yue" => Some("zh"),
+        "en" => Some("en"),
+        "ja" | "jp" => Some("ja"),
+        "ko" | "kr" => Some("ko"),
+        "fr" => Some("fr"),
+        "es" | "spa" => Some("es"),
+        "pt" | "por" => Some("pt"),
+        _ => None,
+    }
+}
+
+/// Lightweight pure-Rust Latin-script language detector for `fr` / `es` / `pt` vs `en`.
+///
+/// Only returns a language present in `installed_langs` when it clearly outscores English,
+/// so English text is never misrouted even when Piper voices are installed.
+pub fn detect_latin_language(text: &str, installed_langs: &[&str]) -> Option<&'static str> {
+    if installed_langs.is_empty() || !text.chars().any(|c| c.is_alphabetic()) {
+        return None;
+    }
+    let lower = text.to_lowercase();
+    let mut fr_score: i32 = 0;
+    let mut es_score: i32 = 0;
+    let mut pt_score: i32 = 0;
+    let mut en_score: i32 = 0;
+
+    // 1. Distinctive diacritics & punctuation
+    for c in lower.chars() {
+        match c {
+            '¿' | '¡' | 'ñ' => es_score += 5,
+            'ã' | 'õ' => pt_score += 5,
+            'œ' | 'æ' | 'è' | 'ë' | 'î' | 'ï' | 'ù' | 'û' => fr_score += 4,
+            'ç' | 'à' | 'ê' | 'ô' => {
+                fr_score += 2;
+                pt_score += 2;
+            }
+            'â' => pt_score += 3,
+            'á' | 'í' | 'ó' | 'ú' => {
+                es_score += 2;
+                pt_score += 1;
+            }
+            'é' => {
+                fr_score += 1;
+                es_score += 1;
+                pt_score += 1;
+            }
+            _ => {}
+        }
+    }
+
+    // French elision contractions (`l'`, `d'`, `qu'`, `c'`, `j'`, `n'`)
+    for pat in ["l'", "d'", "qu'", "c'", "j'", "n'", "s'", "m'"] {
+        if lower.contains(pat) {
+            fr_score += 3;
+        }
+    }
+
+    // 2. High-frequency closed-class words
+    const FR_WORDS: &[&str] = &[
+        "le", "la", "les", "des", "une", "un", "du", "est", "sont", "dans", "pour", "avec",
+        "pas", "vous", "nous", "bonjour", "merci", "très", "tout", "mais", "qui", "que",
+        "sur", "être", "avoir", "faire", "aujourd", "hui", "cette", "cet", "aux", "chez",
+        "comme", "plus", "bien", "fait", "voix", "ordinateur",
+    ];
+    const ES_WORDS: &[&str] = &[
+        "el", "los", "las", "una", "unos", "unas", "es", "son", "está", "están", "por",
+        "para", "con", "pero", "como", "hola", "gracias", "muy", "todo", "también", "más",
+        "qué", "donde", "cuando", "estoy", "estamos", "hace", "día", "buenos", "buenas",
+        "ordenador", "voz", "sí", "esto", "esta", "este", "sin", "sobre",
+    ];
+    const PT_WORDS: &[&str] = &[
+        "os", "as", "uma", "uns", "umas", "é", "são", "está", "estão", "não", "com", "para",
+        "por", "mas", "como", "olá", "obrigado", "obrigada", "muito", "tudo", "também",
+        "mais", "você", "vocês", "hoje", "estou", "estamos", "computador", "voz", "bom",
+        "boa", "dia", "isso", "isto", "esse", "essa", "pelo", "pela", "dos", "das",
+    ];
+    const EN_WORDS: &[&str] = &[
+        "the", "and", "is", "are", "was", "were", "have", "has", "had", "that", "this",
+        "with", "from", "they", "your", "you", "for", "not", "but", "what", "when", "where",
+        "hello", "thank", "thanks", "very", "just", "about", "would", "could", "should",
+        "there", "their", "which", "been", "into", "will", "can", "how", "all", "our",
+    ];
+
+    for word in lower.split(|c: char| !c.is_alphabetic()) {
+        if word.is_empty() {
+            continue;
+        }
+        if FR_WORDS.contains(&word) {
+            fr_score += 2;
+        }
+        if ES_WORDS.contains(&word) {
+            es_score += 2;
+        }
+        if PT_WORDS.contains(&word) {
+            pt_score += 2;
+        }
+        if EN_WORDS.contains(&word) {
+            en_score += 2;
+        }
+    }
+
+    let candidates = [("fr", fr_score), ("es", es_score), ("pt", pt_score)];
+    let mut best: Option<(&'static str, i32)> = None;
+    for (lang, score) in candidates {
+        if !installed_langs.contains(&lang) {
+            continue;
+        }
+        if score >= 3 && score >= en_score + 2 && best.is_none_or(|(_, b)| score > b) {
+            best = Some((lang, score));
+        }
+    }
+    best.map(|(lang, _)| lang)
+}
+
+impl EngineManager {
     /// Resolves `(RouteTarget, concrete_voice_id)` from caller voice name, text, and config aliases.
     pub fn resolve_route(&self, raw_voice: Option<&str>, text: &str, cfg: &AppConfig) -> (RouteTarget, String) {
+        self.resolve_route_with_lang(raw_voice, text, None, cfg)
+    }
+
+    pub fn resolve_route_with_lang(
+        &self,
+        raw_voice: Option<&str>,
+        text: &str,
+        lang_hint: Option<&str>,
+        cfg: &AppConfig,
+    ) -> (RouteTarget, String) {
         let requested = raw_voice.unwrap_or("").trim();
         let mapped = if requested.is_empty() {
             "auto".to_string()
@@ -248,21 +392,12 @@ impl EngineManager {
             requested.to_string()
         };
 
-        // Explicit Piper multilingual voices (piper_ko / piper_fr / piper_es / piper_pt)
+        // Explicit Piper multilingual voices (piper_ko / piper_fr* / piper_es* / piper_pt*)
         if find_piper_spec(&mapped).is_some() {
             return (RouteTarget::Piper, mapped);
         }
 
-        // Auto-route Korean Hangul text to `piper_ko` if downloaded (for Bob / Pot Korean translation)
-        if contains_korean_hangul(text)
-            && let Some(ko_spec) = find_piper_spec("piper_ko")
-            && piper_voice_is_downloaded(&self.paths, ko_spec)
-            && onnx_rt::is_runtime_ready(&self.paths)
-        {
-            return (RouteTarget::Piper, "piper_ko".to_string());
-        }
-
-        let is_ja_text = contains_japanese_kana(text);
+        let is_auto = mapped == "auto" || mapped == "default";
         let chibi_available = self.paths.chibi_dir.join("chibi-tts-int8.gguf").exists()
             && self.paths.chibi_dir.join("chibi-yomi-int4.gguf").exists();
 
@@ -271,8 +406,37 @@ impl EngineManager {
             return (RouteTarget::Chibi, mapped);
         }
 
-        // Auto routing: Japanese text goes to chibi-tts if downloaded
-        if (mapped == "auto" || mapped == "default") && is_ja_text && chibi_available {
+        // 1. Explicit language hint from external clients (e.g. Bob / Pot `X-Koe-Lang` or JSON `language`)
+        if is_auto && let Some(norm_lang) = lang_hint.and_then(normalize_lang_hint) {
+            match norm_lang {
+                "ko" | "fr" | "es" | "pt" => {
+                    if let Some(vid) = first_installed_piper_voice_for_lang(&self.paths, norm_lang) {
+                        return (RouteTarget::Piper, vid.to_string());
+                    }
+                }
+                "ja" if chibi_available => {
+                    return (RouteTarget::Chibi, cfg.default_ja_voice.clone());
+                }
+                "en" if cfg.japanglish_easter_egg && chibi_available => {
+                    return (RouteTarget::Chibi, cfg.default_ja_voice.clone());
+                }
+                "zh" | "en" => {
+                    return (RouteTarget::Mili, cfg.default_zh_en_voice.clone());
+                }
+                _ => {}
+            }
+        }
+
+        // 2. Script-based auto-routing: Korean Hangul -> installed Piper KO voice
+        if contains_korean_hangul(text)
+            && let Some(ko_vid) = first_installed_piper_voice_for_lang(&self.paths, "ko")
+        {
+            return (RouteTarget::Piper, ko_vid.to_string());
+        }
+
+        // 3. Script-based auto-routing: Japanese Kana (covers pure JA AND JA + EN mixed!)
+        let is_ja_text = contains_japanese_kana(text);
+        if is_auto && is_ja_text && chibi_available {
             return (RouteTarget::Chibi, cfg.default_ja_voice.clone());
         }
 
@@ -286,7 +450,31 @@ impl EngineManager {
             return (RouteTarget::Chibi, ja_voice.to_string());
         }
 
-        let zh_en_voice = if mapped == "auto" || mapped == "default" {
+        // 4. Latin-script language detection (FR / ES / PT) when caller is on `auto` and no CJK Hanzi
+        let has_hanzi = contains_cjk_hanzi(text);
+        if is_auto && !has_hanzi {
+            let mut installed_latin = Vec::new();
+            for lang in ["fr", "es", "pt"] {
+                if first_installed_piper_voice_for_lang(&self.paths, lang).is_some() {
+                    installed_latin.push(lang);
+                }
+            }
+            if let Some(detected) = detect_latin_language(text, &installed_latin)
+                && let Some(vid) = first_installed_piper_voice_for_lang(&self.paths, detected)
+            {
+                return (RouteTarget::Piper, vid.to_string());
+            }
+
+            // 5. Easter egg: route English text to Japanese `chibi-tts` for Japanglish pronunciation!
+            if cfg.japanglish_easter_egg
+                && chibi_available
+                && text.chars().any(|c| c.is_ascii_alphabetic())
+            {
+                return (RouteTarget::Chibi, cfg.default_ja_voice.clone());
+            }
+        }
+
+        let zh_en_voice = if is_auto {
             cfg.default_zh_en_voice.clone()
         } else {
             mapped
@@ -306,12 +494,29 @@ impl EngineManager {
     where
         F: FnMut(Vec<f32>) -> Result<(), String>,
     {
+        self.synthesize_stream_with_lang(raw_text, raw_voice, None, speed, cfg, cancel, on_chunk)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn synthesize_stream_with_lang<F>(
+        &self,
+        raw_text: &str,
+        raw_voice: Option<&str>,
+        lang_hint: Option<&str>,
+        speed: Option<f32>,
+        cfg: &AppConfig,
+        cancel: &AtomicBool,
+        on_chunk: F,
+    ) -> Result<(RouteTarget, String), String>
+    where
+        F: FnMut(Vec<f32>) -> Result<(), String>,
+    {
         let text = strip_style_tags(raw_text);
         if text.is_empty() {
             return Err("text is empty".into());
         }
         let eff_speed = speed.unwrap_or(cfg.default_speed);
-        let (target, voice) = self.resolve_route(raw_voice, &text, cfg);
+        let (target, voice) = self.resolve_route_with_lang(raw_voice, &text, lang_hint, cfg);
 
         match target {
             RouteTarget::Mili => {
@@ -335,5 +540,51 @@ impl EngineManager {
                 Ok((RouteTarget::Piper, used))
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn normalize_lang_hint_maps_common_codes() {
+        assert_eq!(normalize_lang_hint("fr-FR"), Some("fr"));
+        assert_eq!(normalize_lang_hint("pt_BR"), Some("pt"));
+        assert_eq!(normalize_lang_hint("es"), Some("es"));
+        assert_eq!(normalize_lang_hint("ko-KR"), Some("ko"));
+        assert_eq!(normalize_lang_hint("zh-Hans"), Some("zh"));
+        assert_eq!(normalize_lang_hint("ja"), Some("ja"));
+        assert_eq!(normalize_lang_hint("en-US"), Some("en"));
+        assert_eq!(normalize_lang_hint("auto"), None);
+    }
+
+    #[test]
+    fn detect_latin_language_distinguishes_fr_es_pt_from_en() {
+        let all = ["fr", "es", "pt"];
+        assert_eq!(
+            detect_latin_language("Bonjour ! Il fait très beau aujourd'hui.", &all),
+            Some("fr")
+        );
+        assert_eq!(
+            detect_latin_language("¡Hola! Hace un día estupendo en España.", &all),
+            Some("es")
+        );
+        assert_eq!(
+            detect_latin_language("Olá! Hoje o dia está ótimo, não é?", &all),
+            Some("pt")
+        );
+        assert_eq!(
+            detect_latin_language(
+                "Have you ever noticed how fast local speech synthesis feels?",
+                &all
+            ),
+            None
+        );
+        // Never routes to an uninstalled language
+        assert_eq!(
+            detect_latin_language("Bonjour ! Il fait très beau aujourd'hui.", &["es"]),
+            None
+        );
     }
 }

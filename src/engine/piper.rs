@@ -27,50 +27,145 @@ use crate::wav::{SAMPLE_RATE, limit_peak};
 #[derive(Clone, Copy, Debug)]
 pub struct PiperVoiceSpec {
     pub id: &'static str,
+    pub pack_id: &'static str,
     pub lang: &'static str,
     pub display_name: &'static str,
     pub gender: &'static str,
     pub onnx_file: &'static str,
     pub config_file: &'static str,
+    /// `Some(sid)` for multi-speaker VITS models (`num_speakers > 1`), `None` for single-speaker.
+    pub speaker_id: Option<i64>,
 }
 
 pub const PIPER_VOICES: &[PiperVoiceSpec] = &[
+    // --- Korean (1 voice) ---
     PiperVoiceSpec {
         id: "piper_ko",
+        pack_id: "piper_ko",
         lang: "ko",
-        display_name: "Piper · KSS (한국어 · 韩语女声)",
+        display_name: "KSS · 韩语女声",
         gender: "female",
         onnx_file: "ko_KR-kss-medium.onnx",
         config_file: "ko_KR-kss-medium.onnx.json",
+        speaker_id: None,
     },
+    // --- French (4 voices across 3 packs) ---
     PiperVoiceSpec {
         id: "piper_fr",
+        pack_id: "piper_fr",
         lang: "fr",
-        display_name: "Piper · Siwis (Français · 法语女声)",
+        display_name: "Siwis · 法语女声",
         gender: "female",
         onnx_file: "fr_FR-siwis-medium.onnx",
         config_file: "fr_FR-siwis-medium.onnx.json",
+        speaker_id: None,
     },
     PiperVoiceSpec {
+        id: "piper_fr_jessica",
+        pack_id: "piper_fr_upmc",
+        lang: "fr",
+        display_name: "UPMC Jessica · 法语女声",
+        gender: "female",
+        onnx_file: "fr_FR-upmc-medium.onnx",
+        config_file: "fr_FR-upmc-medium.onnx.json",
+        speaker_id: Some(0),
+    },
+    PiperVoiceSpec {
+        id: "piper_fr_pierre",
+        pack_id: "piper_fr_upmc",
+        lang: "fr",
+        display_name: "UPMC Pierre · 法语男声",
+        gender: "male",
+        onnx_file: "fr_FR-upmc-medium.onnx",
+        config_file: "fr_FR-upmc-medium.onnx.json",
+        speaker_id: Some(1),
+    },
+    PiperVoiceSpec {
+        id: "piper_fr_tom",
+        pack_id: "piper_fr_tom",
+        lang: "fr",
+        display_name: "Tom · 法语男声",
+        gender: "male",
+        onnx_file: "fr_FR-tom-medium.onnx",
+        config_file: "fr_FR-tom-medium.onnx.json",
+        speaker_id: None,
+    },
+    // --- Spanish (4 voices across 3 packs) ---
+    PiperVoiceSpec {
         id: "piper_es",
+        pack_id: "piper_es",
         lang: "es",
-        display_name: "Piper · DaveFX (Español · 西班牙语男声)",
+        display_name: "DaveFX · 西班牙语男声",
         gender: "male",
         onnx_file: "es_ES-davefx-medium.onnx",
         config_file: "es_ES-davefx-medium.onnx.json",
+        speaker_id: None,
     },
     PiperVoiceSpec {
+        id: "piper_es_m",
+        pack_id: "piper_es_sharvard",
+        lang: "es",
+        display_name: "Sharvard · 西班牙语男声",
+        gender: "male",
+        onnx_file: "es_ES-sharvard-medium.onnx",
+        config_file: "es_ES-sharvard-medium.onnx.json",
+        speaker_id: Some(0),
+    },
+    PiperVoiceSpec {
+        id: "piper_es_f",
+        pack_id: "piper_es_sharvard",
+        lang: "es",
+        display_name: "Sharvard · 西班牙语女声",
+        gender: "female",
+        onnx_file: "es_ES-sharvard-medium.onnx",
+        config_file: "es_ES-sharvard-medium.onnx.json",
+        speaker_id: Some(1),
+    },
+    PiperVoiceSpec {
+        id: "piper_es_claude",
+        pack_id: "piper_es_claude",
+        lang: "es",
+        display_name: "Claude · 拉美西语女声 (High)",
+        gender: "female",
+        onnx_file: "es_MX-claude-high.onnx",
+        config_file: "es_MX-claude-high.onnx.json",
+        speaker_id: None,
+    },
+    // --- Portuguese (2 voices across 2 packs) ---
+    PiperVoiceSpec {
         id: "piper_pt",
+        pack_id: "piper_pt",
         lang: "pt",
-        display_name: "Piper · Faber (Português · 葡萄牙语男声)",
+        display_name: "Faber · 葡萄牙语男声",
         gender: "male",
         onnx_file: "pt_BR-faber-medium.onnx",
         config_file: "pt_BR-faber-medium.onnx.json",
+        speaker_id: None,
+    },
+    PiperVoiceSpec {
+        id: "piper_pt_cadu",
+        pack_id: "piper_pt_cadu",
+        lang: "pt",
+        display_name: "Cadu · 葡萄牙语男声",
+        gender: "male",
+        onnx_file: "pt_BR-cadu-medium.onnx",
+        config_file: "pt_BR-cadu-medium.onnx.json",
+        speaker_id: None,
     },
 ];
 
 pub fn find_piper_spec(voice_id: &str) -> Option<&'static PiperVoiceSpec> {
     PIPER_VOICES.iter().find(|s| s.id == voice_id)
+}
+
+pub fn first_installed_piper_voice_for_lang(paths: &AppPaths, lang: &str) -> Option<&'static str> {
+    if !crate::engine::onnx_rt::is_runtime_ready(paths) {
+        return None;
+    }
+    PIPER_VOICES
+        .iter()
+        .find(|s| s.lang == lang && piper_voice_is_downloaded(paths, s))
+        .map(|s| s.id)
 }
 
 pub fn piper_voice_is_downloaded(paths: &AppPaths, spec: &PiperVoiceSpec) -> bool {
@@ -89,6 +184,8 @@ struct PiperConfigJson {
     audio: PiperAudioCfg,
     #[serde(default)]
     inference: PiperInferenceCfg,
+    #[serde(default)]
+    num_speakers: u32,
     phoneme_id_map: PhonemeIdMap,
 }
 
@@ -132,8 +229,8 @@ const fn default_noise_w() -> f32 {
     0.8
 }
 
-struct LoadedPiperVoice {
-    spec: &'static PiperVoiceSpec,
+struct LoadedPiperModel {
+    lang: &'static str,
     session: Mutex<Session>,
     encoder: PiperEncoder,
     phonemizer: Box<dyn Phonemizer>,
@@ -141,14 +238,16 @@ struct LoadedPiperVoice {
     noise_scale: f32,
     length_scale: f32,
     noise_w: f32,
+    num_speakers: u32,
 }
 
-unsafe impl Send for LoadedPiperVoice {}
-unsafe impl Sync for LoadedPiperVoice {}
+unsafe impl Send for LoadedPiperModel {}
+unsafe impl Sync for LoadedPiperModel {}
 
 pub struct PiperManager {
     paths: AppPaths,
-    loaded: RwLock<HashMap<&'static str, Arc<LoadedPiperVoice>>>,
+    /// Cached by `onnx_file` so multi-speaker models share a single ONNX session in memory.
+    loaded: RwLock<HashMap<&'static str, Arc<LoadedPiperModel>>>,
 }
 
 impl PiperManager {
@@ -159,11 +258,16 @@ impl PiperManager {
         }
     }
 
-    pub fn unload(&self, voice_id: &str) {
-        if voice_id == "all" || voice_id == "piper" {
+    pub fn unload(&self, target: &str) {
+        if target == "all" || target == "piper" {
             self.loaded.write().unwrap().clear();
-        } else if let Some(spec) = find_piper_spec(voice_id) {
-            self.loaded.write().unwrap().remove(spec.id);
+        } else {
+            let mut guard = self.loaded.write().unwrap();
+            for spec in PIPER_VOICES {
+                if spec.id == target || spec.pack_id == target {
+                    guard.remove(spec.onnx_file);
+                }
+            }
         }
     }
 
@@ -188,8 +292,8 @@ impl PiperManager {
             .collect()
     }
 
-    fn ensure_voice(&self, spec: &'static PiperVoiceSpec) -> Result<Arc<LoadedPiperVoice>, String> {
-        if let Some(existing) = self.loaded.read().unwrap().get(spec.id) {
+    fn ensure_model(&self, spec: &'static PiperVoiceSpec) -> Result<Arc<LoadedPiperModel>, String> {
+        if let Some(existing) = self.loaded.read().unwrap().get(spec.onnx_file) {
             return Ok(Arc::clone(existing));
         }
 
@@ -222,8 +326,8 @@ impl PiperManager {
             .commit_from_file(&onnx_path)
             .map_err(|e| format!("加载 Piper 模型失败 ({}): {e}", onnx_path.display()))?;
 
-        let voice = Arc::new(LoadedPiperVoice {
-            spec,
+        let model = Arc::new(LoadedPiperModel {
+            lang: spec.lang,
             session: Mutex::new(session),
             encoder,
             phonemizer,
@@ -231,12 +335,13 @@ impl PiperManager {
             noise_scale: parsed.inference.noise_scale,
             length_scale: parsed.inference.length_scale,
             noise_w: parsed.inference.noise_w,
+            num_speakers: parsed.num_speakers,
         });
         self.loaded
             .write()
             .unwrap()
-            .insert(spec.id, Arc::clone(&voice));
-        Ok(voice)
+            .insert(spec.onnx_file, Arc::clone(&model));
+        Ok(model)
     }
 
     pub fn synthesize_stream<F>(
@@ -252,28 +357,33 @@ impl PiperManager {
     {
         let spec = find_piper_spec(voice_id)
             .ok_or_else(|| format!("未知的 Piper 音色: {voice_id}"))?;
-        let voice = self.ensure_voice(spec)?;
+        let model = self.ensure_model(spec)?;
         let sentences = split_multilingual_sentences(text);
         if sentences.is_empty() {
             return Err("未检测到可合成的文本内容".to_string());
         }
 
         let eff_speed = speed.clamp(0.5, 2.0);
-        let length_scale = voice.length_scale / eff_speed;
+        let length_scale = model.length_scale / eff_speed;
+        let speaker_id = if spec.speaker_id.is_some() || model.num_speakers > 1 {
+            Some(spec.speaker_id.unwrap_or(0))
+        } else {
+            None
+        };
         let mut produced_any = false;
 
         for sentence in sentences {
             if cancel.load(Ordering::Relaxed) {
                 return Err("cancelled".to_string());
             }
-            let (tokens, _prosody) = voice
+            let (tokens, _prosody) = model
                 .phonemizer
                 .phonemize_with_prosody(&sentence)
-                .map_err(|e| format!("Piper G2P 失败 ({}): {e}", voice.spec.lang))?;
+                .map_err(|e| format!("Piper G2P 失败 ({}): {e}", model.lang))?;
             if tokens.is_empty() {
                 continue;
             }
-            let ids = voice
+            let ids = model
                 .encoder
                 .encode(&tokens)
                 .map_err(|e| format!("Piper 音素编码失败: {e}"))?;
@@ -288,22 +398,35 @@ impl PiperManager {
                 .map_err(|e| format!("构造 Piper input_lengths 张量失败: {e}"))?;
             let scales_t = Tensor::from_array((
                 [3usize],
-                vec![voice.noise_scale, length_scale, voice.noise_w],
+                vec![model.noise_scale, length_scale, model.noise_w],
             ))
             .map_err(|e| format!("构造 Piper scales 张量失败: {e}"))?;
 
             let raw_audio = {
-                let mut guard = voice
+                let mut guard = model
                     .session
                     .lock()
                     .map_err(|_| "Piper ONNX session lock poisoned".to_string())?;
-                let outputs = guard
-                    .run(ort::inputs![
-                        "input" => input_t,
-                        "input_lengths" => lengths_t,
-                        "scales" => scales_t,
-                    ])
-                    .map_err(|e| format!("Piper ONNX 推理失败: {e}"))?;
+                let outputs = if let Some(sid) = speaker_id {
+                    let sid_t = Tensor::from_array(([1usize], vec![sid]))
+                        .map_err(|e| format!("构造 Piper sid 张量失败: {e}"))?;
+                    guard
+                        .run(ort::inputs![
+                            "input" => input_t,
+                            "input_lengths" => lengths_t,
+                            "scales" => scales_t,
+                            "sid" => sid_t,
+                        ])
+                        .map_err(|e| format!("Piper ONNX 推理失败: {e}"))?
+                } else {
+                    guard
+                        .run(ort::inputs![
+                            "input" => input_t,
+                            "input_lengths" => lengths_t,
+                            "scales" => scales_t,
+                        ])
+                        .map_err(|e| format!("Piper ONNX 推理失败: {e}"))?
+                };
                 let (_shape, slice) = outputs[0]
                     .try_extract_tensor::<f32>()
                     .map_err(|e| format!("提取 Piper 音频张量失败: {e}"))?;
@@ -314,7 +437,7 @@ impl PiperManager {
                 continue;
             }
 
-            let mut resampled = resample_linear_f32(&raw_audio, voice.sample_rate, SAMPLE_RATE);
+            let mut resampled = resample_linear_f32(&raw_audio, model.sample_rate, SAMPLE_RATE);
             limit_peak(&mut resampled)?;
             produced_any = true;
             on_chunk(resampled)?;
