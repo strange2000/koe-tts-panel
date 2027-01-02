@@ -90,7 +90,7 @@ fn parse_timestamp_range(line: &str) -> Result<(u64, u64), String> {
         .ok_or_else(|| format!("无效时间轴行: {line}"))?;
     let start_str = left.trim();
     // Ignore optional trailing WebVTT positioning settings after end timestamp.
-    let end_str = right.trim().split_whitespace().next().unwrap_or("");
+    let end_str = right.split_whitespace().next().unwrap_or("");
     let start_ms = parse_timestamp_ms(start_str)?;
     let end_ms = parse_timestamp_ms(end_str)?;
     Ok((start_ms, end_ms))
