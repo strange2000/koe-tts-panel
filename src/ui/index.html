@@ -1881,7 +1881,7 @@
         </div>
         <div style="display:flex;gap:8px;">
           <button class="btn btn-primary btn-sm" onclick="startDownload('${m.id}')">${m.ready ? "重新校验" : "下载模型"}</button>
-          ${m.downloaded_files > 0 ? `<button class="btn btn-danger btn-sm" onclick="deleteModels('${m.id}')">删除</button>` : ""}
+          ${m.downloaded_files > 0 ? `<button class="btn btn-danger btn-sm" onclick="deleteModels('${m.id}', this)">删除</button>` : ""}
         </div>
       `;
       grid.appendChild(card);
@@ -1948,12 +1948,43 @@
     }, 500);
   }
 
-  window.deleteModels = async function(engine) {
-    if (!confirm("确定删除本地 " + engine + " 模型文件吗？")) return;
-    await fetch("/api/models/" + engine, { method: "DELETE" });
-    toast("已卸载并删除 " + engine + " 模型");
-    await refreshModels();
-    await refreshHealthAndVoices();
+  window.deleteModels = async function(engine, btn) {
+    // Avoid window.confirm(): WKWebView (wry on macOS) does not implement
+    // runJavaScriptConfirmPanelWithMessage and silently returns false.
+    if (btn && btn.dataset.armed !== "1") {
+      btn.dataset.armed = "1";
+      btn.textContent = "确认删除？";
+      clearTimeout(btn._armTimer);
+      btn._armTimer = setTimeout(() => {
+        if (btn && btn.isConnected) {
+          btn.dataset.armed = "0";
+          btn.textContent = "删除";
+        }
+      }, 4000);
+      return;
+    }
+    if (btn) {
+      clearTimeout(btn._armTimer);
+      btn.disabled = true;
+      btn.textContent = "删除中...";
+    }
+    try {
+      const res = await fetch("/api/models/" + engine, { method: "DELETE" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data?.error?.message || ("HTTP " + res.status));
+      }
+      toast("已卸载并删除 " + engine + " 模型");
+      await refreshModels();
+      await refreshHealthAndVoices();
+    } catch (e) {
+      toast("删除模型失败：" + e.message, true);
+      if (btn && btn.isConnected) {
+        btn.disabled = false;
+        btn.dataset.armed = "0";
+        btn.textContent = "删除";
+      }
+    }
   };
 
   window.selectDict = function(lang) {
