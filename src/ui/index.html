@@ -1071,9 +1071,10 @@
               <input id="studio-speed" type="range" min="0.6" max="1.6" step="0.05" value="1.0" />
             </div>
 
-            <div style="margin-left:auto;display:flex;gap:8px;">
+            <div style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;">
               <button class="btn" id="btn-export" disabled onclick="exportLastWav()">导出 WAV</button>
-              <button class="btn" id="btn-export-mp3" onclick="exportAsMp3()">导出 MP3</button>
+              <button class="btn" id="btn-export-mp3" onclick="exportAsFormat('mp3')">导出 MP3</button>
+              <button class="btn" id="btn-export-opus" onclick="exportAsFormat('opus')">导出 Opus</button>
               <button class="btn btn-primary" id="btn-synth" onclick="runSynthesize()">合成并试听</button>
             </div>
           </div>
@@ -1081,6 +1082,50 @@
           <div class="player-bar">
             <audio id="studio-audio" controls></audio>
             <div class="stats-text" id="studio-stats">就绪</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>SRT 字幕批量配音</span>
+            <div style="display:flex;gap:8px;align-items:center;">
+              <button class="btn btn-sm" onclick="fillSampleSrt()">填入示例 SRT</button>
+              <button class="btn btn-sm" onclick="document.getElementById('srt-file-input').click()">导入 .srt 文件</button>
+              <input type="file" id="srt-file-input" accept=".srt,.vtt,.txt" style="display:none;" />
+            </div>
+          </div>
+          <p class="row-hint" style="margin-bottom:10px;">
+            导入或粘贴 <code>.srt</code> 字幕（支持中/英/日），使用上方选定音色与语速离线合成：可导出<strong>按时间轴对齐的整条音轨</strong>，或<strong>逐句分轨 + manifest.json 的 ZIP 压缩包</strong>。
+          </p>
+          <textarea class="mono" id="srt-input" style="min-height:132px;" spellcheck="false" placeholder="1&#10;00:00:00,500 --> 00:00:03,000&#10;欢迎使用 Koe TTS Panel 批量字幕配音。&#10;&#10;2&#10;00:00:03,500 --> 00:00:06,200&#10;支持合并时间轴导出，也支持逐句打包 ZIP。"></textarea>
+
+          <div class="controls-bar">
+            <div class="field-inline">
+              <label for="srt-mode">导出模式</label>
+              <select id="srt-mode" onchange="toggleSrtFitOption()">
+                <option value="timeline">合并时间轴音轨</option>
+                <option value="zip">逐句分轨打包 (.zip)</option>
+              </select>
+            </div>
+
+            <div class="field-inline">
+              <label for="srt-format">音频格式</label>
+              <select id="srt-format">
+                <option value="mp3">MP3 (96 kbps)</option>
+                <option value="opus">Opus (32 kbps · 极小体积)</option>
+                <option value="wav">WAV (无损 24 kHz)</option>
+              </select>
+            </div>
+
+            <label class="field-inline" id="srt-fit-wrap" style="cursor:pointer;font-size:12.5px;color:var(--text-2);">
+              <input type="checkbox" id="srt-fit-slot" checked />
+              超时微调语速对齐槽位
+            </label>
+
+            <div style="margin-left:auto;display:flex;gap:8px;align-items:center;">
+              <span class="stats-text" id="srt-stats"></span>
+              <button class="btn btn-primary" id="btn-srt-run" onclick="runSrtBatch()">批量合成并导出</button>
+            </div>
           </div>
         </div>
       </section>
@@ -1692,12 +1737,13 @@
     a.click();
   };
 
-  window.exportAsMp3 = async function() {
+  window.exportAsFormat = async function(fmt) {
     const text = document.getElementById("studio-text").value.trim();
     if (!text) return toast("请输入要合成的文本", true);
-    const btn = document.getElementById("btn-export-mp3");
+    const label = fmt === "opus" ? "Opus" : "MP3";
+    const btn = document.getElementById(fmt === "opus" ? "btn-export-opus" : "btn-export-mp3");
     btn.disabled = true;
-    btn.textContent = "编码 MP3...";
+    btn.textContent = "编码 " + label + "...";
     try {
       const resp = await fetch("/api/synthesize", {
         method: "POST",
@@ -1706,7 +1752,7 @@
           text,
           voice: document.getElementById("studio-voice").value,
           speed: parseFloat(speedSlider.value),
-          format: "mp3"
+          format: fmt
         })
       });
       if (!resp.ok) {
@@ -1717,15 +1763,96 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = "koe-tts-" + Date.now() + ".mp3";
+      a.download = "koe-tts-" + Date.now() + "." + fmt;
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 10000);
-      toast(`已导出 MP3 (${(blob.size / 1024).toFixed(1)} KB)`);
+      toast(`已导出 ${label} (${(blob.size / 1024).toFixed(1)} KB)`);
     } catch (e) {
-      toast("导出 MP3 失败: " + e.message, true);
+      toast(`导出 ${label} 失败: ` + e.message, true);
     } finally {
       btn.disabled = false;
-      btn.textContent = "导出 MP3";
+      btn.textContent = "导出 " + label;
+    }
+  };
+
+  window.toggleSrtFitOption = function() {
+    const isZip = document.getElementById("srt-mode").value === "zip";
+    document.getElementById("srt-fit-wrap").style.display = isZip ? "none" : "inline-flex";
+  };
+
+  window.fillSampleSrt = function() {
+    document.getElementById("srt-input").value = [
+      "1",
+      "00:00:00,300 --> 00:00:03,200",
+      "欢迎使用 Koe TTS Panel，这是一段纯离线合成的字幕配音示例。",
+      "",
+      "2",
+      "00:00:03,800 --> 00:00:06,600",
+      "It supports Chinese, English, and Japanese automatically.",
+      "",
+      "3",
+      "00:00:07,200 --> 00:00:10,000",
+      "こんにちは、タイムラインに合わせて音声を出力します。"
+    ].join("\n");
+  };
+
+  document.getElementById("srt-file-input").addEventListener("change", async (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const text = await file.text();
+    document.getElementById("srt-input").value = text;
+    document.getElementById("srt-stats").textContent = "已载入 " + file.name;
+    e.target.value = "";
+  });
+
+  window.runSrtBatch = async function() {
+    const srt = document.getElementById("srt-input").value.trim();
+    if (!srt) return toast("请先导入或粘贴 SRT 字幕内容", true);
+    const mode = document.getElementById("srt-mode").value;
+    const fmt = document.getElementById("srt-format").value;
+    const fitSlot = document.getElementById("srt-fit-slot").checked;
+    const btn = document.getElementById("btn-srt-run");
+    const stats = document.getElementById("srt-stats");
+    btn.disabled = true;
+    btn.textContent = "批量合成中...";
+    stats.textContent = "本地逐句推理中...";
+    try {
+      const resp = await fetch("/api/synthesize/srt", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          srt,
+          voice: document.getElementById("studio-voice").value,
+          speed: parseFloat(speedSlider.value),
+          format: fmt,
+          mode,
+          fit_slot: fitSlot
+        })
+      });
+      if (!resp.ok) {
+        const err = await resp.json().catch(() => ({}));
+        throw new Error(err?.error?.message || ("HTTP " + resp.status));
+      }
+      const blob = await resp.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      const ext = mode === "zip" ? "zip" : fmt;
+      a.download = `koe-srt-${mode}-${Date.now()}.${ext}`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 15000);
+
+      const cues = resp.headers.get("x-koe-cues") || "?";
+      const lat = resp.headers.get("x-koe-latency-ms") || "?";
+      const dur = resp.headers.get("x-koe-audio-ms") || "0";
+      stats.textContent = `${cues} 条字幕 · ${(dur / 1000).toFixed(1)}s · ${(blob.size / 1024).toFixed(1)} KB · 耗时 ${lat} ms`;
+      toast(`批量配音完成（${cues} 条字幕，已导出 .${ext}）`);
+    } catch (e) {
+      stats.textContent = "批量合成失败";
+      toast("SRT 批量配音失败: " + e.message, true);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "批量合成并导出";
     }
   };
 

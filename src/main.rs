@@ -13,6 +13,7 @@ mod mcp;
 mod paths;
 mod registry;
 mod server;
+mod srt;
 mod updater;
 mod wav;
 
@@ -29,7 +30,7 @@ use crate::engine::EngineManager;
 use crate::paths::AppPaths;
 use crate::registry::{download_models, inspect_engine_statuses};
 use crate::server::{AppState, build_router};
-use crate::wav::{SAMPLE_RATE, encode_mp3_from_f32, encode_wav_from_f32};
+use crate::wav::{SAMPLE_RATE, encode_mp3_from_f32, encode_opus_from_f32, encode_wav_from_f32};
 
 static LOG_PATH: OnceLock<PathBuf> = OnceLock::new();
 
@@ -88,7 +89,7 @@ enum Command {
         #[arg(long)]
         mirror: Option<String>,
     },
-    /// Synthesize text directly to a local 24 kHz WAV or MP3 file from CLI
+    /// Synthesize text directly to a local 24 kHz WAV, MP3, or Opus file from CLI
     Speak {
         /// Text to synthesize (Chinese, English, mixed, or Japanese)
         text: String,
@@ -98,10 +99,10 @@ enum Command {
         /// Speaking speed multiplier (e.g. 1.0)
         #[arg(short, long)]
         speed: Option<f32>,
-        /// Output format: wav or mp3 (defaults to inferring from output extension)
+        /// Output format: wav, mp3, or opus (defaults to inferring from output extension)
         #[arg(short, long)]
         format: Option<String>,
-        /// Output file path (.wav or .mp3)
+        /// Output file path (.wav, .mp3, or .opus)
         #[arg(short, long, default_value = "output.wav")]
         output: PathBuf,
     },
@@ -159,40 +160,47 @@ fn main() {
             let mgr = EngineManager::new(paths.clone());
             let cancel = AtomicBool::new(false);
             let mut all_samples = Vec::new();
-            let want_mp3 = match format.as_deref().map(|s| s.trim().to_ascii_lowercase()) {
-                Some(ref f) if f == "mp3" => true,
-                Some(ref f) if f == "wav" => false,
+            let fmt_label = match format.as_deref().map(|s| s.trim().to_ascii_lowercase()) {
+                Some(ref f) if f == "mp3" => "mp3",
+                Some(ref f) if f == "opus" => "opus",
+                Some(ref f) if f == "wav" => "wav",
                 Some(other) => {
-                    eprintln!("Error: unsupported format '{other}', expected 'wav' or 'mp3'");
+                    eprintln!("Error: unsupported format '{other}', expected 'wav', 'mp3', or 'opus'");
                     std::process::exit(1);
                 }
-                None => output
-                    .extension()
-                    .and_then(|e| e.to_str())
-                    .is_some_and(|e| e.eq_ignore_ascii_case("mp3")),
+                None => match output.extension().and_then(|e| e.to_str()).map(str::to_ascii_lowercase).as_deref() {
+                    Some("mp3") => "mp3",
+                    Some("opus") | Some("ogg") => "opus",
+                    _ => "wav",
+                },
             };
             match mgr.synthesize_stream(&text, voice.as_deref(), speed, &cfg, &cancel, |chunk| {
                 all_samples.extend_from_slice(&chunk);
                 Ok(())
             }) {
                 Ok((target, used_voice)) => {
-                    let bytes = if want_mp3 {
-                        match encode_mp3_from_f32(&all_samples, SAMPLE_RATE) {
+                    let bytes = match fmt_label {
+                        "mp3" => match encode_mp3_from_f32(&all_samples, SAMPLE_RATE) {
                             Ok(mp3) => mp3,
                             Err(e) => {
                                 eprintln!("MP3 encode error: {e}");
                                 std::process::exit(1);
                             }
-                        }
-                    } else {
-                        encode_wav_from_f32(&all_samples, SAMPLE_RATE)
+                        },
+                        "opus" => match encode_opus_from_f32(&all_samples, SAMPLE_RATE) {
+                            Ok(opus) => opus,
+                            Err(e) => {
+                                eprintln!("Opus encode error: {e}");
+                                std::process::exit(1);
+                            }
+                        },
+                        _ => encode_wav_from_f32(&all_samples, SAMPLE_RATE),
                     };
                     if let Err(e) = std::fs::write(&output, &bytes) {
                         eprintln!("Failed to write {}: {e}", output.display());
                         std::process::exit(1);
                     }
                     let dur = all_samples.len() as f64 / SAMPLE_RATE as f64;
-                    let fmt_label = if want_mp3 { "mp3" } else { "wav" };
                     println!(
                         "Wrote {} ({dur:.2}s, {fmt_label}, {} bytes, engine={target:?}, voice={used_voice})",
                         output.display(),

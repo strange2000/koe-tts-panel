@@ -13,11 +13,12 @@
   - Security hardening (no wildcard CORS, Origin/Sec-Fetch-Site/Tauri Referer guards, CSPRNG `X-Koe-Token`, `0.0.0.0` opt-in + Bearer token, fail-closed SHA-256 self-updater, archive traversal validation, GitHub Build Provenance Attestation, `--locked` 4-platform CI + unit tests + `clippy -D warnings`)
   - Dual-boot shared-drive forward-compatible `config.toml` (`#[serde(flatten)] extra`)
   - Companion plugins updated: `pot-mimo-tts v0.1.4` (proxy-proof local/cloud switch), `bob-mimo-tts v0.1.4` (local/cloud switch)
-- **`v0.2.0`–`v0.2.3`**:
-  - Pure-Rust MP3 encoding (`rusty_mp3`, Apache-2.0, 96 kbps mono @ 24 kHz) across Studio UI, OpenAI/MiMo APIs, and CLI
+- **`v0.2.0`–`v0.2.6`**:
+  - Pure-Rust MP3 (`rusty_mp3`, 96 kbps) & Ogg Opus (`opus-pure`, BSD-3-Clause, 32 kbps) encoding across Studio UI, OpenAI/MiMo APIs, MCP Server, and CLI
   - Built-in offline MCP Server (`koe-tts-panel mcp`, JSON-RPC 2.0 stdio: `list_voices`, `synthesize_speech`)
   - Cross-platform silent auto-start at login (`src/autostart.rs`)
-  - Download progress card auto-hide polish; removed experimental `luroufan-tts` to maintain audio quality bar
+  - macOS native Sidebar Vibrancy (Light & Dark, `v0.2.4`) + dynamic Dock icon (`v0.2.5`)
+  - Pure-Rust `.srt` subtitle batch dubbing (`src/srt.rs` + `POST /api/synthesize/srt`: merged aligned timeline WAV/MP3/Opus with optional slot speed-fit, or per-cue ZIP with `manifest.json`, `v0.2.6`)
 
 ---
 

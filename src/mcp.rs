@@ -12,7 +12,7 @@ use crate::config::AppConfig;
 use crate::engine::EngineManager;
 use crate::paths::AppPaths;
 use crate::registry::inspect_engine_statuses;
-use crate::wav::{SAMPLE_RATE, encode_mp3_from_f32, encode_wav_from_f32};
+use crate::wav::{SAMPLE_RATE, encode_mp3_from_f32, encode_opus_from_f32, encode_wav_from_f32};
 
 const SUPPORTED_PROTOCOL_VERSIONS: [&str; 3] = ["2025-06-18", "2025-03-26", "2024-11-05"];
 
@@ -156,8 +156,8 @@ fn tool_definitions() -> Value {
                     },
                     "format": {
                         "type": "string",
-                        "enum": ["wav", "mp3"],
-                        "description": "Output audio format: 'wav' (default) or 'mp3' (96 kbps pure-Rust MP3)."
+                        "enum": ["wav", "mp3", "opus"],
+                        "description": "Output audio format: 'wav' (default), 'mp3' (96 kbps pure-Rust MP3), or 'opus' (32 kbps pure-Rust Ogg Opus)."
                     },
                     "output_path": {
                         "type": "string",
@@ -218,16 +218,29 @@ fn tool_synthesize_speech(args: &Value, cfg: &AppConfig, engines: &EngineManager
         .get("format")
         .and_then(Value::as_str)
         .map(|s| s.trim().to_ascii_lowercase());
-    let want_mp3 = match format_arg.as_deref() {
-        Some("mp3") => true,
-        Some("wav") => false,
+    let ext = match format_arg.as_deref() {
+        Some("mp3") => "mp3",
+        Some("opus") => "opus",
+        Some("wav") => "wav",
         Some(other) => {
             return mcp_tool_text(
-                format!("Error: unsupported format '{other}', expected 'wav' or 'mp3'."),
+                format!("Error: unsupported format '{other}', expected 'wav', 'mp3', or 'opus'."),
                 true,
             );
         }
-        None => output_path_arg.is_some_and(|p| p.to_ascii_lowercase().ends_with(".mp3")),
+        None => {
+            let lower = output_path_arg.map(|p| p.to_ascii_lowercase());
+            if lower.as_deref().is_some_and(|p| p.ends_with(".mp3")) {
+                "mp3"
+            } else if lower
+                .as_deref()
+                .is_some_and(|p| p.ends_with(".opus") || p.ends_with(".ogg"))
+            {
+                "opus"
+            } else {
+                "wav"
+            }
+        }
     };
     let play = args.get("play").and_then(Value::as_bool).unwrap_or(false);
     let include_base64 = args
@@ -246,13 +259,16 @@ fn tool_synthesize_speech(args: &Value, cfg: &AppConfig, engines: &EngineManager
             Err(e) => return mcp_tool_text(format!("Synthesis failed: {e}"), true),
         };
 
-    let (ext, bytes) = if want_mp3 {
-        match encode_mp3_from_f32(&all_samples, SAMPLE_RATE) {
-            Ok(mp3) => ("mp3", mp3),
+    let bytes = match ext {
+        "mp3" => match encode_mp3_from_f32(&all_samples, SAMPLE_RATE) {
+            Ok(mp3) => mp3,
             Err(e) => return mcp_tool_text(format!("MP3 encoding failed: {e}"), true),
-        }
-    } else {
-        ("wav", encode_wav_from_f32(&all_samples, SAMPLE_RATE))
+        },
+        "opus" => match encode_opus_from_f32(&all_samples, SAMPLE_RATE) {
+            Ok(opus) => opus,
+            Err(e) => return mcp_tool_text(format!("Opus encoding failed: {e}"), true),
+        },
+        _ => encode_wav_from_f32(&all_samples, SAMPLE_RATE),
     };
 
     let out_path = match output_path_arg {
@@ -274,7 +290,7 @@ fn tool_synthesize_speech(args: &Value, cfg: &AppConfig, engines: &EngineManager
 
     let mut play_error: Option<String> = None;
     let played = if play {
-        match play_audio_file(&out_path, &all_samples, want_mp3) {
+        match play_audio_file(&out_path, &all_samples, ext != "wav") {
             Ok(()) => true,
             Err(e) => {
                 play_error = Some(e);
@@ -316,14 +332,27 @@ fn default_temp_output_path(ext: &str) -> PathBuf {
     std::env::temp_dir().join(format!("koe-tts-{ts}-{}.{ext}", std::process::id()))
 }
 
-fn play_audio_file(path: &Path, samples: &[f32], is_mp3: bool) -> Result<(), String> {
+fn play_audio_file(path: &Path, samples: &[f32], is_compressed: bool) -> Result<(), String> {
     #[cfg(target_os = "macos")]
     {
-        let _ = (samples, is_mp3);
+        let mut temp_wav: Option<PathBuf> = None;
+        let play_path = if is_compressed {
+            let p = default_temp_output_path("wav");
+            let wav = encode_wav_from_f32(samples, SAMPLE_RATE);
+            std::fs::write(&p, wav)
+                .map_err(|e| format!("failed writing temp wav for playback: {e}"))?;
+            temp_wav = Some(p.clone());
+            p
+        } else {
+            path.to_path_buf()
+        };
         let status = Command::new("afplay")
-            .arg(path)
+            .arg(&play_path)
             .status()
             .map_err(|e| format!("failed to run afplay: {e}"))?;
+        if let Some(tmp) = temp_wav {
+            let _ = std::fs::remove_file(tmp);
+        }
         if status.success() {
             Ok(())
         } else {
@@ -335,7 +364,7 @@ fn play_audio_file(path: &Path, samples: &[f32], is_mp3: bool) -> Result<(), Str
     {
         // `System.Media.SoundPlayer` plays WAV natively with zero external dependencies.
         let mut temp_wav: Option<PathBuf> = None;
-        let wav_path = if is_mp3 {
+        let wav_path = if is_compressed {
             let p = default_temp_output_path("wav");
             let wav = encode_wav_from_f32(samples, SAMPLE_RATE);
             std::fs::write(&p, wav).map_err(|e| format!("failed writing temp wav for playback: {e}"))?;
@@ -369,7 +398,7 @@ fn play_audio_file(path: &Path, samples: &[f32], is_mp3: bool) -> Result<(), Str
     #[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
     {
         let mut temp_wav: Option<PathBuf> = None;
-        let wav_path = if is_mp3 {
+        let wav_path = if is_compressed {
             let p = default_temp_output_path("wav");
             let wav = encode_wav_from_f32(samples, SAMPLE_RATE);
             std::fs::write(&p, wav).map_err(|e| format!("failed writing temp wav for playback: {e}"))?;

@@ -14,7 +14,8 @@
 | `src/autostart.rs` | OS-native silent auto-start at login (Windows `HKCU\...\Run`, macOS `LaunchAgents`, Linux XDG `.desktop`) |
 | `src/engine/` | `EngineManager` + `mili.rs` (`mili-tts` ZH/EN + 126 KB `.film.gguf` hot-scan) + `chibi.rs` (`chibi-tts` JA, lazy-loaded) + `bilingual.rs` |
 | `src/registry.rs` | Pinned model manifest (`ARTIFACTS`), SHA-256 verification, Hugging Face & `hf-mirror.com` downloader |
-| `src/wav.rs` | Peak limiter (`0.99`), 24 kHz PCM16, WAV header encoder, pure-Rust MP3 encoder (`rusty_mp3`, Apache-2.0, 96 kbps CBR) |
+| `src/wav.rs` | Peak limiter (`0.99`), 24 kHz PCM16, WAV header encoder, pure-Rust MP3 (`rusty_mp3`, Apache-2.0, 96 kbps) & Ogg Opus (`opus-pure`, BSD-3-Clause, 32 kbps) encoders |
+| `src/srt.rs` | Pure-Rust `.srt`/`.vtt` subtitle parser, timeline audio aligner, and per-cue ZIP archive packer |
 | `src/server.rs` | Axum router: `/` UI, `/api/*` (CSPRNG `X-Koe-Token` guarded), `/v1/*` + `/health` (Origin/Referer guarded), SSE disconnect cancellation |
 | `src/mcp.rs` | Standard JSON-RPC 2.0 MCP server over stdio (`list_voices`, `synthesize_speech`) |
 | `src/updater.rs` | Manual-only update check (GitHub API + rate-limit-free web fallback) + fail-closed SHA-256 in-place self-updater + archive traversal check |

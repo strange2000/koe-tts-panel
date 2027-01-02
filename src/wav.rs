@@ -90,9 +90,61 @@ pub fn encode_mp3_from_f32(samples: &[f32], sample_rate: u32) -> Result<Vec<u8>,
     Ok(mp3)
 }
 
+/// Encodes normalized mono `[-1.0, 1.0]` f32 samples into an RFC 7845 Ogg Opus (`.opus`)
+/// byte stream using pure-Rust `opus-pure` (32 kbps speech mono at 24 kHz, ~12x smaller than WAV).
+pub fn encode_opus_from_f32(samples: &[f32], sample_rate: u32) -> Result<Vec<u8>, String> {
+    if samples.is_empty() {
+        return Err("cannot encode empty audio to Opus".to_string());
+    }
+    let mut encoder =
+        opus_pure::OpusEncoder::new(sample_rate as i32, 1, opus_pure::Application::Voip)
+            .map_err(|e| format!("Opus encoder init failed: {e}"))?;
+    encoder.bitrate_bps = 32_000;
+    let opus = encoder
+        .encode_ogg(samples, Vec::new())
+        .map_err(|e| format!("Opus encode failed: {e}"))?;
+    if opus.is_empty() {
+        return Err("Opus encoder produced zero bytes".to_string());
+    }
+    Ok(opus)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn opus_encoder_produces_compact_decodable_ogg_at_24khz() {
+        let len = (SAMPLE_RATE as usize) / 2; // 0.5 s
+        let pcm: Vec<f32> = (0..len)
+            .map(|i| 0.4 * (2.0 * std::f32::consts::PI * 440.0 * i as f32 / SAMPLE_RATE as f32).sin())
+            .collect();
+        let wav = encode_wav_from_f32(&pcm, SAMPLE_RATE);
+        let opus = encode_opus_from_f32(&pcm, SAMPLE_RATE).expect("encode 24 kHz mono Opus");
+        assert!(opus.starts_with(b"OggS"), "Opus output must be Ogg-encapsulated");
+        assert!(
+            opus.len() < wav.len() / 5,
+            "expected Opus ({}) to be much smaller than WAV ({})",
+            opus.len(),
+            wav.len()
+        );
+
+        let mut reader = opus_pure::OggOpusReader::new_strict(&opus[..]).expect("read Ogg Opus");
+        let head = reader.head().clone();
+        assert_eq!(head.channel_count, 1);
+        let mut decoder = head.decoder(SAMPLE_RATE as i32).expect("create decoder");
+        let mut trim = opus_pure::Trim::new(&head, SAMPLE_RATE as i32, 1).expect("create trim");
+        let mut block = vec![0.0f32; opus_pure::MAX_PACKET_SAMPLES];
+        let mut decoded = Vec::new();
+        for pkt in reader.packets() {
+            let pkt = pkt.expect("read packet");
+            let n = decoder
+                .decode(&pkt.data, opus_pure::MAX_PACKET_SAMPLES, &mut block)
+                .expect("decode packet");
+            decoded.extend_from_slice(trim.keep(&pkt, &block[..n]));
+        }
+        assert_eq!(decoded.len(), len);
+    }
 
     #[test]
     fn mp3_encoder_produces_compact_decodable_mpeg2_at_24khz() {

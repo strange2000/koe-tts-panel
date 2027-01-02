@@ -24,11 +24,14 @@ use crate::registry::{
     DownloadProgress, SharedDownloadProgress, delete_engine_models, download_models,
     inspect_engine_statuses,
 };
+use crate::srt::{ZipCueEntry, build_aligned_timeline, pack_cues_zip, parse_srt};
 use crate::updater::{
     RELEASES_PAGE_URL, SharedUpdateProgress, UpdateProgress, check_for_updates,
     download_and_install_update, expected_asset_name,
 };
-use crate::wav::{SAMPLE_RATE, encode_mp3_from_f32, encode_wav_from_f32, f32_to_pcm16_le};
+use crate::wav::{
+    SAMPLE_RATE, encode_mp3_from_f32, encode_opus_from_f32, encode_wav_from_f32, f32_to_pcm16_le,
+};
 
 const INDEX_HTML: &str = include_str!("ui/index.html");
 
@@ -106,6 +109,7 @@ pub fn build_router(state: AppState) -> Router {
         .route("/api/dicts/{lang}", get(get_dict).put(put_dict))
         .route("/api/reload", post(reload_engines))
         .route("/api/synthesize", post(panel_synthesize))
+        .route("/api/synthesize/srt", post(panel_synthesize_srt))
         .route("/api/open-data-dir", post(open_data_dir))
         .route("/api/open-url", post(open_external_url))
         .route("/api/update/status", get(get_update_status))
@@ -518,6 +522,7 @@ async fn openai_speech(
         .to_ascii_lowercase();
     let want_pcm = resp_fmt == "pcm";
     let want_mp3 = resp_fmt == "mp3";
+    let want_opus = resp_fmt == "opus" || resp_fmt == "ogg";
 
     let result = tokio::task::spawn_blocking(move || {
         let cancel = AtomicBool::new(false);
@@ -531,6 +536,8 @@ async fn openai_speech(
             f32_to_pcm16_le(&all_samples)
         } else if want_mp3 {
             encode_mp3_from_f32(&all_samples, SAMPLE_RATE)?
+        } else if want_opus {
+            encode_opus_from_f32(&all_samples, SAMPLE_RATE)?
         } else {
             encode_wav_from_f32(&all_samples, SAMPLE_RATE)
         };
@@ -545,6 +552,8 @@ async fn openai_speech(
                 "audio/pcm"
             } else if want_mp3 {
                 "audio/mpeg"
+            } else if want_opus {
+                "audio/ogg"
             } else {
                 "audio/wav"
             };
@@ -707,10 +716,13 @@ async fn mimo_chat_completions(
     // Non-streaming JSON mode (dsh-mimo-speak audition/file, pot-mimo-tts, bob-mimo-tts)
     let want_pcm = format.eq_ignore_ascii_case("pcm");
     let want_mp3 = format.eq_ignore_ascii_case("mp3");
+    let want_opus = format.eq_ignore_ascii_case("opus") || format.eq_ignore_ascii_case("ogg");
     let out_fmt = if want_pcm {
         "pcm"
     } else if want_mp3 {
         "mp3"
+    } else if want_opus {
+        "opus"
     } else {
         "wav"
     };
@@ -733,6 +745,8 @@ async fn mimo_chat_completions(
             f32_to_pcm16_le(&all_samples)
         } else if want_mp3 {
             encode_mp3_from_f32(&all_samples, SAMPLE_RATE)?
+        } else if want_opus {
+            encode_opus_from_f32(&all_samples, SAMPLE_RATE)?
         } else {
             encode_wav_from_f32(&all_samples, SAMPLE_RATE)
         };
@@ -782,10 +796,14 @@ async fn panel_synthesize(
     if text.is_empty() {
         return json_error(StatusCode::BAD_REQUEST, "请输入要合成的文本");
     }
-    let want_mp3 = req
+    let fmt_norm = req
         .format
         .as_deref()
-        .is_some_and(|f| f.trim().eq_ignore_ascii_case("mp3"));
+        .unwrap_or("wav")
+        .trim()
+        .to_ascii_lowercase();
+    let want_mp3 = fmt_norm == "mp3";
+    let want_opus = fmt_norm == "opus" || fmt_norm == "ogg";
     let cfg = state.config.read().await.clone();
     let engines = Arc::clone(&state.engines);
     let voice = req.voice.clone();
@@ -803,6 +821,8 @@ async fn panel_synthesize(
         let audio_ms = ((all_samples.len() as f64) / (SAMPLE_RATE as f64) * 1000.0).round() as u64;
         let bytes = if want_mp3 {
             encode_mp3_from_f32(&all_samples, SAMPLE_RATE)?
+        } else if want_opus {
+            encode_opus_from_f32(&all_samples, SAMPLE_RATE)?
         } else {
             encode_wav_from_f32(&all_samples, SAMPLE_RATE)
         };
@@ -815,10 +835,14 @@ async fn panel_synthesize(
         Ok(Ok((bytes, audio_ms, target, used_voice))) => {
             let rtf = (audio_ms as f64) / (elapsed_ms as f64);
             let mut headers = HeaderMap::new();
-            headers.insert(
-                header::CONTENT_TYPE,
-                HeaderValue::from_static(if want_mp3 { "audio/mpeg" } else { "audio/wav" }),
-            );
+            let ct = if want_mp3 {
+                "audio/mpeg"
+            } else if want_opus {
+                "audio/ogg"
+            } else {
+                "audio/wav"
+            };
+            headers.insert(header::CONTENT_TYPE, HeaderValue::from_static(ct));
             headers.insert(
                 "x-koe-latency-ms",
                 HeaderValue::from_str(&elapsed_ms.to_string()).unwrap(),
@@ -838,6 +862,194 @@ async fn panel_synthesize(
             if let Ok(v) = HeaderValue::from_str(&used_voice) {
                 headers.insert("x-koe-voice", v);
             }
+            (StatusCode::OK, headers, bytes).into_response()
+        }
+        Ok(Err(msg)) => json_error(StatusCode::BAD_REQUEST, &msg),
+        Err(e) => json_error(StatusCode::INTERNAL_SERVER_ERROR, &format!("worker error: {e}")),
+    }
+}
+
+#[derive(Deserialize)]
+struct SrtSynthRequest {
+    srt: String,
+    voice: Option<String>,
+    speed: Option<f32>,
+    format: Option<String>,
+    mode: Option<String>,
+    #[serde(default)]
+    fit_slot: bool,
+}
+
+fn encode_audio_by_fmt(samples: &[f32], fmt: &str) -> Result<Vec<u8>, String> {
+    match fmt {
+        "mp3" => encode_mp3_from_f32(samples, SAMPLE_RATE),
+        "opus" => encode_opus_from_f32(samples, SAMPLE_RATE),
+        _ => Ok(encode_wav_from_f32(samples, SAMPLE_RATE)),
+    }
+}
+
+async fn panel_synthesize_srt(
+    State(state): State<AppState>,
+    Json(req): Json<SrtSynthRequest>,
+) -> Response {
+    let cues = match parse_srt(&req.srt) {
+        Ok(c) => c,
+        Err(e) => return json_error(StatusCode::BAD_REQUEST, &e),
+    };
+    const MAX_SRT_CUES: usize = 500;
+    if cues.len() > MAX_SRT_CUES {
+        return json_error(
+            StatusCode::BAD_REQUEST,
+            "单次 SRT 字幕条目超过 500 条上限，请分段处理",
+        );
+    }
+
+    let fmt = match req
+        .format
+        .as_deref()
+        .unwrap_or("mp3")
+        .trim()
+        .to_ascii_lowercase()
+        .as_str()
+    {
+        "wav" => "wav",
+        "opus" | "ogg" => "opus",
+        _ => "mp3",
+    };
+    let zip_mode = req
+        .mode
+        .as_deref()
+        .is_some_and(|m| m.trim().eq_ignore_ascii_case("zip"));
+    let fit_slot = req.fit_slot && !zip_mode;
+    let base_speed = req.speed.unwrap_or(1.0).clamp(0.5, 2.0);
+    let voice = req.voice.clone();
+    let cfg = state.config.read().await.clone();
+    let engines = Arc::clone(&state.engines);
+    let started = Instant::now();
+    let cue_count = cues.len();
+
+    let result = tokio::task::spawn_blocking(move || {
+        let cancel = AtomicBool::new(false);
+        if zip_mode {
+            let mut files = Vec::with_capacity(cues.len());
+            let mut manifest = Vec::with_capacity(cues.len());
+            let mut total_audio_ms = 0u64;
+            for cue in &cues {
+                let mut samples = Vec::new();
+                let (target, used_voice) = engines.synthesize_stream(
+                    &cue.text,
+                    voice.as_deref(),
+                    Some(base_speed),
+                    &cfg,
+                    &cancel,
+                    |chunk| {
+                        samples.extend_from_slice(&chunk);
+                        Ok(())
+                    },
+                )?;
+                let audio_ms =
+                    ((samples.len() as f64) / (SAMPLE_RATE as f64) * 1000.0).round() as u64;
+                total_audio_ms = total_audio_ms.saturating_add(audio_ms);
+                let bytes = encode_audio_by_fmt(&samples, fmt)?;
+                let filename = format!("{:04}.{fmt}", cue.index);
+                files.push((filename.clone(), bytes));
+                manifest.push(ZipCueEntry {
+                    index: cue.index,
+                    start_ms: cue.start_ms,
+                    end_ms: cue.end_ms,
+                    text: cue.text.clone(),
+                    filename,
+                    audio_ms,
+                    engine: route_name(target).to_string(),
+                    voice: used_voice,
+                });
+            }
+            let archive = pack_cues_zip(&files, &manifest, fmt != "wav")?;
+            Ok::<_, String>((archive, total_audio_ms))
+        } else {
+            let mut clips: Vec<(u64, Vec<f32>)> = Vec::with_capacity(cues.len());
+            for (idx, cue) in cues.iter().enumerate() {
+                let mut samples = Vec::new();
+                engines.synthesize_stream(
+                    &cue.text,
+                    voice.as_deref(),
+                    Some(base_speed),
+                    &cfg,
+                    &cancel,
+                    |chunk| {
+                        samples.extend_from_slice(&chunk);
+                        Ok(())
+                    },
+                )?;
+                if fit_slot {
+                    let slot_end = match cues.get(idx + 1).map(|n| n.start_ms) {
+                        Some(ns) if ns > cue.start_ms => ns,
+                        _ => cue.end_ms,
+                    };
+                    let slot_ms = slot_end.saturating_sub(cue.start_ms);
+                    let audio_ms = ((samples.len() as f64) / (SAMPLE_RATE as f64) * 1000.0) as u64;
+                    if slot_ms >= 300 && audio_ms > (slot_ms * 11 / 10) {
+                        let ratio = (audio_ms as f32) / (slot_ms as f32);
+                        let faster = (base_speed * ratio).clamp(base_speed, 1.5);
+                        if faster > base_speed + 0.03 {
+                            let mut retry_samples = Vec::new();
+                            if engines
+                                .synthesize_stream(
+                                    &cue.text,
+                                    voice.as_deref(),
+                                    Some(faster),
+                                    &cfg,
+                                    &cancel,
+                                    |chunk| {
+                                        retry_samples.extend_from_slice(&chunk);
+                                        Ok(())
+                                    },
+                                )
+                                .is_ok()
+                                && !retry_samples.is_empty()
+                            {
+                                samples = retry_samples;
+                            }
+                        }
+                    }
+                }
+                clips.push((cue.start_ms, samples));
+            }
+            let timeline = build_aligned_timeline(&clips, SAMPLE_RATE);
+            let total_audio_ms =
+                ((timeline.len() as f64) / (SAMPLE_RATE as f64) * 1000.0).round() as u64;
+            let bytes = encode_audio_by_fmt(&timeline, fmt)?;
+            Ok::<_, String>((bytes, total_audio_ms))
+        }
+    })
+    .await;
+
+    let elapsed_ms = started.elapsed().as_millis().max(1) as u64;
+    match result {
+        Ok(Ok((bytes, audio_ms))) => {
+            let mut headers = HeaderMap::new();
+            let ct = if zip_mode {
+                "application/zip"
+            } else if fmt == "mp3" {
+                "audio/mpeg"
+            } else if fmt == "opus" {
+                "audio/ogg"
+            } else {
+                "audio/wav"
+            };
+            headers.insert(header::CONTENT_TYPE, HeaderValue::from_static(ct));
+            headers.insert(
+                "x-koe-cues",
+                HeaderValue::from_str(&cue_count.to_string()).unwrap(),
+            );
+            headers.insert(
+                "x-koe-audio-ms",
+                HeaderValue::from_str(&audio_ms.to_string()).unwrap(),
+            );
+            headers.insert(
+                "x-koe-latency-ms",
+                HeaderValue::from_str(&elapsed_ms.to_string()).unwrap(),
+            );
             (StatusCode::OK, headers, bytes).into_response()
         }
         Ok(Err(msg)) => json_error(StatusCode::BAD_REQUEST, &msg),
