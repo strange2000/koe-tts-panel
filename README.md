@@ -131,7 +131,7 @@
 |---|---|---|
 | 🤖 **[DSH](https://www.deepseek.com/harness/) ([`dsh-mimo-speak`](https://github.com/F-YXL/dsh-mimo-speak))** | MiMo（流式 SSE PCM + `Esc` 秒断） | 「设置 → MiMo 朗读」→ **接口地址** 改为 `http://127.0.0.1:18765/v1`（原 Key 不动，点「恢复默认」随时切回官方云端） |
 | 🪟 **[Pot](https://pot-app.com/) ([`pot-mimo-tts`](https://github.com/strange2000/pot-mimo-tts) v0.1.2+)** | MiMo（内置「服务源」下拉一键切云端/本地） | 将 **「服务源」** 切为 **本地离线兼容服务**（默认 `127.0.0.1:18765`，保留原 Key，随时一键切回云端） |
-| 🍎 **[Bob](https://bobtranslate.com) ([`bob-mimo-tts`](https://github.com/strange2000/bob-mimo-tts) v0.1.4+)** | MiMo（内置「服务源」下拉一键切云端/本地） | 将 **「服务源」** 切为 **本地离线兼容服务**（或建两个本插件实例同时跑云端与本地） |
+| 🍎 **[Bob](https://bobtranslate.com) ([`bob-mimo-tts`](https://github.com/strange2000/bob-mimo-tts) v0.1.6+)** | MiMo（内置「服务源」一键切云端/本地 + 自动透传 `X-Koe-Lang` 语种） | 将 **「服务源」** 切为 **本地离线兼容服务**（查单个法/西/葡/韩单词也能精准路由对应语种） |
 | 💬 **Cherry Studio / SillyTavern / Open WebUI / LobeChat / Home Assistant** | OpenAI TTS | 选 OpenAI TTS → Base URL 填 `http://127.0.0.1:18765/v1`，Model 填 `tts-1` 或 `koe-auto`，Key 填 `local` |
 
 ---
@@ -152,7 +152,9 @@
 ├── dicts/                  ← 三语自定义发音词典（zh_user_dict.tsv / en_user_dict.tsv / ja_words.tsv）
 ├── models/
 │   ├── mili/               ← mili-tts 底座 + 自动扫描的 *.film.gguf（126 KB/音色）+ mili-yomi-zh
-│   └── chibi/              ← chibi-tts 日语模型 + chibi-yomi + words.tsv（懒加载）
+│   ├── chibi/              ← chibi-tts 日语模型 + chibi-yomi + words.tsv（懒加载）
+│   ├── piper/              ← 可选 Piper FP32 VITS 多语种模型（韩/法/西/葡，11 个精选 MIT 音色）
+│   └── runtime/            ← 按需动态下载的 ONNX Runtime（删除最后一个 Piper 音色时自动清理）
 └── koe-tts-panel.log       ← 运行日志
 ```
 
@@ -201,8 +203,8 @@ koe-tts-panel --data-dir "D:\MyTTSData" serve --headless --port 18765
 | 端点 | 方法 | 说明 |
 |---|---|---|
 | `/` | `GET` | 内置控制面板（支持 `?ui=macos` / `?ui=winui` / 默认通用 Web） |
-| `/v1/audio/speech` | `POST` | OpenAI TTS 兼容接口（支持 `wav` / `mp3` / `pcm`、`speed`、内置 `alloy`/`nova` 等映射） |
-| `/v1/chat/completions` | `POST` | MiMo TTS 兼容接口（非流式 Base64 WAV/MP3 + `stream: true` 逐句 SSE 24 kHz PCM） |
+| `/v1/audio/speech` | `POST` | OpenAI TTS 兼容接口（支持 `wav` / `mp3` / `opus` / `pcm`、`speed`、`X-Koe-Lang` / `language` 语种提示） |
+| `/v1/chat/completions` | `POST` | MiMo TTS 兼容接口（非流式 Base64 WAV/MP3/Opus + `stream: true` 逐句 SSE 24 kHz PCM + `X-Koe-Lang` 语种提示） |
 | `/v1/models` | `GET` | 标准模型列表 |
 | `/v1/voices` | `GET` | 已加载音色列表与别名映射 |
 | `/health` | `GET` | 服务状态、数据目录、引擎加载与模型下载进度 |
@@ -246,10 +248,10 @@ koe-tts-panel --data-dir "D:\MyTTSData" serve --headless --port 18765
 
 > 完整开发计划、验收标准与项目工程规范见 [`ROADMAP.md`](ROADMAP.md) 与 [`AGENTS.md`](AGENTS.md)。
 
-* [x] **v0.1.0**：`mili-tts`（中英双语 + 126 KB 音色自动扫描 + 运行时词典）+ `chibi-tts`（日语懒加载 + 重音词典）、OpenAI & MiMo 双协议、WinUI 3 / macOS HIG / Web 三套界面、托盘/菜单栏、四平台云端发版
-* [x] **v0.2.0–v0.2.3**：纯 Rust MP3 编码导出与 OpenAI/MiMo `mp3` 响应、内置离线 MCP Server（`koe-tts-panel mcp`）、三端「开机静默自启」开关（Windows 注册表 / macOS LaunchAgents / Linux XDG）、下载进度条自动收起
-* [ ] **v0.2.x**：配音台长文本分段 / SRT 字幕批量配音、Opus 音频导出
-* [ ] **v0.3.0（音质与多语种大升级 · 可选 ONNX 引擎扩展）**：在保持核心便携包极轻量的前提下，按需支持高品质 ONNX 引擎——**`Kokoro-82M`**（含 `v1.1-zh`，中/英/日自然度大升级）、**`Piper`**（30+ 语种补齐韩/法/德/西/俄等）与 **`KittenTTS`**（15–25 MB 轻量高清晰英语）
+* [x] **v0.1.0–v0.1.16**：`mili-tts`（中英双语 + 126 KB 音色自动扫描 + 运行时词典）+ `chibi-tts`（日语懒加载 + 重音词典）、OpenAI & MiMo 双协议、WinUI 3 Mica / macOS HIG / Web 三套界面、托盘/菜单栏、四平台云端发版与安全边界加固
+* [x] **v0.2.0–v0.2.7**：纯 Rust MP3 & Ogg Opus 编码导出、内置离线 MCP Server（`koe-tts-panel mcp`）、三端开机静默自启、macOS 浅/深色原生毛玻璃与动态 Dock 图标恢复、纯 Rust `.srt` 字幕批量配音（合并时间轴 / 逐句 ZIP）
+* [x] **v0.3.3–v0.3.6**：可选 **Piper FP32 VITS 多语种引擎**（韩/法/西/葡共 11 个精选 MIT 音色，含单文件双说话人 `UPMC` / `Sharvard`，纯 Rust MIT `piper-plus-g2p` 零 GPL + 按需动态加载 ONNX Runtime + 卸载自动清理）、按语种分组的模型管理与音色选择器、动态语种示例按钮、`X-Koe-Lang` 语种透传 + 拉丁语系自动识别、以及「🌸 日式英语（Japanglish）」彩蛋开关
+* [ ] **后续计划**：Windows 端 `pot-mimo-tts` 同步透传 `X-Koe-Lang`、双系统共享盘实测、用户自定义 Piper `.onnx` 热扫描与更多轻量高品质引擎评估
 
 ---
 

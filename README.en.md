@@ -131,7 +131,7 @@ Default listen address: `http://127.0.0.1:18765` (configurable in **Settings**):
 |---|---|---|
 | 🤖 **[DSH](https://www.deepseek.com/harness/) ([`dsh-mimo-speak`](https://github.com/F-YXL/dsh-mimo-speak))** | MiMo (SSE PCM streaming + `Esc` abort) | *Settings → MiMo Speak* → set **Endpoint base** to `http://127.0.0.1:18765/v1` (keep your real API key; click *Reset* anytime for cloud MiMo) |
 | 🪟 **[Pot](https://pot-app.com/) ([`pot-mimo-tts`](https://github.com/strange2000/pot-mimo-tts) v0.1.2+)** | MiMo (built-in Cloud / Local source switcher) | Switch **Provider** to **Local Compatible Server** (defaults to `127.0.0.1:18765`, keeps your MiMo API key intact) |
-| 🍎 **[Bob](https://bobtranslate.com) ([`bob-mimo-tts`](https://github.com/strange2000/bob-mimo-tts) v0.1.4+)** | MiMo (built-in Cloud / Local source switcher) | Switch **Provider** to **Local Compatible Server** (or add two Bob instances of this plugin for simultaneous cloud + local) |
+| 🍎 **[Bob](https://bobtranslate.com) ([`bob-mimo-tts`](https://github.com/strange2000/bob-mimo-tts) v0.1.6+)** | MiMo (Cloud / Local switcher + `X-Koe-Lang` forwarding) | Switch **Provider** to **Local Compatible Server** (forwards Bob's target language for 100% accurate single-word routing) |
 | 💬 **Cherry Studio / SillyTavern / Open WebUI / LobeChat / Home Assistant** | OpenAI TTS | Choose OpenAI TTS → Base URL `http://127.0.0.1:18765/v1`, Model `tts-1` or `koe-auto`, API Key `local` |
 
 ---
@@ -152,7 +152,9 @@ Default listen address: `http://127.0.0.1:18765` (configurable in **Settings**):
 ├── dicts/                  ← Custom pronunciation dicts (zh_user_dict.tsv / en_user_dict.tsv / ja_words.tsv)
 ├── models/
 │   ├── mili/               ← mili-tts trunk + auto-scanned *.film.gguf (126 KB/voice) + mili-yomi-zh
-│   └── chibi/              ← chibi-tts JA model + chibi-yomi + words.tsv (lazy-loaded)
+│   ├── chibi/              ← chibi-tts JA model + chibi-yomi + words.tsv (lazy-loaded)
+│   ├── piper/              ← Opt-in Piper FP32 VITS multilingual voices (KO/FR/ES/PT, 11 curated MIT voices)
+│   └── runtime/            ← On-demand dynamic ONNX Runtime (auto-removed when last Piper voice is deleted)
 └── koe-tts-panel.log       ← Runtime log
 ```
 
@@ -201,8 +203,8 @@ koe-tts-panel --data-dir ./my-tts-data serve --headless --port 18765
 | Endpoint | Method | Description |
 |---|---|---|
 | `/` | `GET` | Built-in control panel (`?ui=macos` / `?ui=winui` / default Web) |
-| `/v1/audio/speech` | `POST` | OpenAI-compatible TTS (`wav` / `mp3` / `pcm`, `speed`, default `alloy`/`nova` alias mapping) |
-| `/v1/chat/completions` | `POST` | MiMo-compatible TTS (non-streaming Base64 WAV/MP3 + `stream: true` SSE 24 kHz PCM) |
+| `/v1/audio/speech` | `POST` | OpenAI-compatible TTS (`wav` / `mp3` / `opus` / `pcm`, `speed`, `X-Koe-Lang` / `language` hint) |
+| `/v1/chat/completions` | `POST` | MiMo-compatible TTS (non-streaming Base64 WAV/MP3/Opus + `stream: true` SSE 24 kHz PCM + `X-Koe-Lang` hint) |
 | `/v1/models` | `GET` | Standard OpenAI model list |
 | `/v1/voices` | `GET` | Loaded voices and alias mappings |
 | `/health` | `GET` | Service status, data path, engine state, and download progress |
@@ -246,10 +248,10 @@ koe-tts-panel --data-dir ./my-tts-data serve --headless --port 18765
 
 > See [`ROADMAP.md`](ROADMAP.md) for the detailed execution plan and [`AGENTS.md`](AGENTS.md) for architecture & engineering guardrails.
 
-* [x] **v0.1.0**: `mili-tts` (ZH/EN + 126 KB voice auto-scan + runtime dicts) + `chibi-tts` (lazy JA + accent dict), OpenAI & MiMo dual APIs, WinUI 3 / macOS HIG / Web UIs, tray/menu bar, four-platform cloud releases
-* [x] **v0.2.0–v0.2.3**: Pure-Rust MP3 export & OpenAI/MiMo `mp3` responses, built-in offline MCP server (`koe-tts-panel mcp`), cross-platform silent auto-start at login (Windows Run / macOS LaunchAgents / Linux XDG), auto-hiding download progress card
-* [ ] **v0.2.x**: Long-text / SRT subtitle batch dubbing in Studio, Opus audio export
-* [ ] **v0.3.0 (Audio Quality & Multilingual Upgrade · Optional ONNX Engines)**: Keep the core portable binary ultra-light while adding opt-in high-quality ONNX engines — **`Kokoro-82M`** (incl. `v1.1-zh` for near-cloud ZH/EN/JA fidelity), **`Piper`** (30+ languages: KO/FR/DE/ES/RU/etc.), and **`KittenTTS`** (15–25 MB crisp English)
+* [x] **v0.1.0–v0.1.16**: `mili-tts` (ZH/EN + 126 KB voice auto-scan + runtime dicts) + `chibi-tts` (lazy JA + accent dict), OpenAI & MiMo dual APIs, WinUI 3 Mica / macOS HIG / Web UIs, tray/menu bar, four-platform cloud releases & local security hardening
+* [x] **v0.2.0–v0.2.7**: Pure-Rust MP3 & Ogg Opus export, built-in offline MCP server (`koe-tts-panel mcp`), cross-platform silent auto-start at login, macOS Light/Dark native vibrancy & dynamic Dock icon restoration, pure-Rust `.srt` subtitle batch dubbing (aligned timeline / per-cue ZIP)
+* [x] **v0.3.3–v0.3.6**: Opt-in **Piper FP32 VITS Multilingual Engine** (11 curated MIT voices across KO/FR/ES/PT incl. dual-speaker `UPMC` & `Sharvard`, pure-Rust MIT `piper-plus-g2p` with zero GPL, on-demand dynamic ONNX Runtime with auto-cleanup on uninstall), per-language grouped Model Management & Voice Studio selector, dynamic sample chips, dual-layer language routing (`X-Koe-Lang` + pure-Rust Latin detector), and the "🌸 Japanglish" easter egg toggle
+* [ ] **Next Up**: Forward `X-Koe-Lang` in Windows `pot-mimo-tts`, dual-boot shared-drive verification, hot-discovery for user-supplied Piper `.onnx` voices, and future lightweight HD engine evaluation
 
 ---
 
