@@ -11,6 +11,8 @@ pub struct AppPaths {
     pub models_dir: PathBuf,
     pub mili_dir: PathBuf,
     pub chibi_dir: PathBuf,
+    pub piper_dir: PathBuf,
+    pub runtime_dir: PathBuf,
     pub dicts_dir: PathBuf,
     pub config_file: PathBuf,
     pub log_file: PathBuf,
@@ -25,6 +27,8 @@ impl AppPaths {
         let models_dir = root.join("models");
         let mili_dir = models_dir.join("mili");
         let chibi_dir = models_dir.join("chibi");
+        let piper_dir = models_dir.join("piper");
+        let runtime_dir = models_dir.join("runtime").join(runtime_platform_tag());
         let dicts_dir = root.join("dicts");
         let config_file = root.join("config.toml");
         let log_file = root.join("koe-tts-panel.log");
@@ -34,6 +38,8 @@ impl AppPaths {
             models_dir,
             mili_dir,
             chibi_dir,
+            piper_dir,
+            runtime_dir,
             dicts_dir,
             config_file,
             log_file,
@@ -44,13 +50,12 @@ impl AppPaths {
         fs::create_dir_all(&self.root)?;
         fs::create_dir_all(&self.mili_dir)?;
         fs::create_dir_all(&self.chibi_dir)?;
+        fs::create_dir_all(&self.piper_dir)?;
         fs::create_dir_all(&self.dicts_dir)?;
-        // Clean up retired experimental v0.3.0 Kokoro ONNX & runtime artifacts if present.
-        for legacy in ["kokoro", "runtime"] {
-            let dir = self.models_dir.join(legacy);
-            if dir.exists() {
-                let _ = fs::remove_dir_all(dir);
-            }
+        // Clean up retired experimental v0.3.0 Kokoro ONNX artifacts if present.
+        let legacy_kokoro = self.models_dir.join("kokoro");
+        if legacy_kokoro.exists() {
+            let _ = fs::remove_dir_all(legacy_kokoro);
         }
         Ok(())
     }
@@ -72,6 +77,34 @@ impl AppPaths {
     #[cfg(target_os = "windows")]
     pub fn webview_temp_dir() -> PathBuf {
         std::env::temp_dir().join("koe-tts-panel-wv2")
+    }
+}
+
+fn runtime_platform_tag() -> &'static str {
+    #[cfg(all(target_os = "windows", target_arch = "x86_64"))]
+    {
+        "win-x64"
+    }
+    #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+    {
+        "osx-arm64"
+    }
+    #[cfg(all(target_os = "macos", target_arch = "x86_64"))]
+    {
+        "osx-x86_64"
+    }
+    #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+    {
+        "linux-x64"
+    }
+    #[cfg(not(any(
+        all(target_os = "windows", target_arch = "x86_64"),
+        all(target_os = "macos", target_arch = "aarch64"),
+        all(target_os = "macos", target_arch = "x86_64"),
+        all(target_os = "linux", target_arch = "x86_64"),
+    )))]
+    {
+        "generic"
     }
 }
 

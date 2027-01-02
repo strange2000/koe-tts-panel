@@ -13,12 +13,16 @@
   - Security hardening (no wildcard CORS, Origin/Sec-Fetch-Site/Tauri Referer guards, CSPRNG `X-Koe-Token`, `0.0.0.0` opt-in + Bearer token, fail-closed SHA-256 self-updater, archive traversal validation, GitHub Build Provenance Attestation, `--locked` 4-platform CI + unit tests + `clippy -D warnings`)
   - Dual-boot shared-drive forward-compatible `config.toml` (`#[serde(flatten)] extra`)
   - Companion plugins updated: `pot-mimo-tts v0.1.4` (proxy-proof local/cloud switch), `bob-mimo-tts v0.1.4` (local/cloud switch)
-- **`v0.2.0`–`v0.2.6`**:
+- **`v0.2.0`–`v0.2.7`**:
   - Pure-Rust MP3 (`rusty_mp3`, 96 kbps) & Ogg Opus (`opus-pure`, BSD-3-Clause, 32 kbps) encoding across Studio UI, OpenAI/MiMo APIs, MCP Server, and CLI
   - Built-in offline MCP Server (`koe-tts-panel mcp`, JSON-RPC 2.0 stdio: `list_voices`, `synthesize_speech`)
   - Cross-platform silent auto-start at login (`src/autostart.rs`)
-  - macOS native Sidebar Vibrancy (Light & Dark, `v0.2.4`) + dynamic Dock icon (`v0.2.5`)
+  - macOS native Sidebar Vibrancy (Light & Dark, `v0.2.4`), dynamic Dock icon (`v0.2.5`), and `Event::Reopen` Dock click restoration (`v0.2.7`)
   - Pure-Rust `.srt` subtitle batch dubbing (`src/srt.rs` + `POST /api/synthesize/srt`: merged aligned timeline WAV/MP3/Opus with optional slot speed-fit, or per-cue ZIP with `manifest.json`, `v0.2.6`)
+- **`v0.3.0`–`v0.3.3`**:
+  - Evaluated `Kokoro-82M v1.1-zh` quantized ONNX (`v0.3.0`) on Intel macOS CPU; found uint8 ISTFTNet vocoder hiss and 0.27–0.30× real-time latency, cleanly reverted in `v0.3.1` with automatic legacy model cleanup
+  - Replaced `window.confirm()` with inline two-click model deletion confirmation (`v0.3.2`) for macOS `WKWebView` compatibility
+  - Opt-in **Piper FP32 VITS Multilingual Engine** (`v0.3.3`: `piper_ko` Korean, `piper_fr` French, `piper_es` Spanish, `piper_pt` Portuguese) powered by pure-Rust MIT `piper-plus-g2p` (zero `espeak-ng` / GPL dependencies) and on-demand dynamic ONNX Runtime (`ort` `load-dynamic`), with Korean Hangul auto-routing and automatic `models/runtime/` cleanup when the last Piper voice is uninstalled
 
 ---
 
@@ -50,16 +54,16 @@
 
 ---
 
-### 2. `v0.3.0` — Audio Quality & Multilingual Upgrade (Opt-In ONNX Engines)
+### 2. `v0.3.x`+ — Multilingual & Future Opt-In Engines
 
 - **Core Design Principle**: **Never bloat the default pure-Rust portable binary.**
   - Keep `mili-tts` + `chibi-tts` as the zero-DLL default core.
-  - Gate ONNX Runtime behind an opt-in Cargo feature (`--features onnx`) OR dynamically load an optional ONNX Runtime shared library downloaded on demand with SHA-256 verification (preferred if feasible, so even a single binary stays ~11 MB until the user opts into `v0.3.0` HD engines).
-  - All ONNX models must be **lazy-loaded**, **pinned by SHA-256**, and support both Hugging Face and `hf-mirror.com`.
-- **Target High-Quality Engines (Quality-First Selection)**:
-  1. **`Kokoro-82M`** (Apache-2.0, ~80 MB INT8 ONNX, including `v1.1-zh` Chinese voices): Primary high-fidelity upgrade for English, Chinese, and Japanese.
-  2. **`Piper`** (MIT, ~20–60 MB per voice ONNX): Broad 30+ language coverage (Korean, French, German, Spanish, Russian, Vietnamese, etc.) for Pot / Bob multilingual translation users.
-  3. **`KittenTTS`** (Apache-2.0, ~15–25 MB Nano/Micro ONNX): Crisp, ultra-fast English-focused lightweight upgrade.
+  - Dynamically load the optional ONNX Runtime shared library on demand with SHA-256 verification (implemented in `v0.3.3` via `ort` `load-dynamic`), and auto-clean `models/runtime/` when the last ONNX voice is deleted.
+  - All ONNX models must be **lazy-loaded**, **pinned by SHA-256**, **FP32 / clean vocoder quality**, and support both Hugging Face and `hf-mirror.com`.
+- **Engine Status & Candidates**:
+  1. **`Piper` FP32 VITS** (MIT, ~60 MB per voice, pure-Rust MIT `piper-plus-g2p`, zero GPL): **Shipped in `v0.3.3`** for Korean (`piper_ko`), French (`piper_fr`), Spanish (`piper_es`), and Portuguese (`piper_pt`). Can expand to additional `piper-plus-g2p` languages (e.g., Swedish) or user-supplied voices.
+  2. **`Kokoro-82M` quantized ONNX** (evaluated in `v0.3.0`, **rejected** in `v0.3.1`): `model_quantized.onnx` (uint8) produced ISTFTNet hiss and 0.27–0.30× real-time CPU latency on Intel Mac. Only reconsider if a fast, clean FP32/INT16 CPU vocoder becomes practical.
+  3. **`KittenTTS`** (Apache-2.0, ~15–25 MB Nano/Micro ONNX): Candidate crisp English-focused lightweight upgrade once a clean pure-Rust G2P + FP32 ONNX path is verified.
 - **Acceptance Criteria**:
   - Default binary size & idle RAM when ONNX engines are not enabled remain essentially unchanged.
   - Model Management UI clearly marks model sizes and lets users download/delete individual ONNX voices.

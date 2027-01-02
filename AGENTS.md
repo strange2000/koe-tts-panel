@@ -12,7 +12,7 @@
 | `src/paths.rs` | Portable data root resolution (`KOE_TTS_DATA_DIR`, `--data-dir`, exe dir, or `.app` parent dir on macOS) + Windows WebView2 temp dir |
 | `src/config.rs` | `AppConfig` (`config.toml`), `allow_remote`/`api_token` validation, and `#[serde(flatten)] extra` forward-compatibility |
 | `src/autostart.rs` | OS-native silent auto-start at login (Windows `HKCU\...\Run`, macOS `LaunchAgents`, Linux XDG `.desktop`) |
-| `src/engine/` | `EngineManager` + `mili.rs` (`mili-tts` ZH/EN + 126 KB `.film.gguf` hot-scan) + `chibi.rs` (`chibi-tts` JA, lazy-loaded) + `bilingual.rs` |
+| `src/engine/` | `EngineManager` + `mili.rs` (`mili-tts` ZH/EN + 126 KB `.film.gguf` hot-scan) + `chibi.rs` (`chibi-tts` JA, lazy-loaded) + `piper.rs` (opt-in MIT `piper-plus-g2p` + FP32 VITS ONNX KO/FR/ES/PT) + `onnx_rt.rs` (dynamic ONNX Runtime v1.23.2 loader) + `bilingual.rs` |
 | `src/registry.rs` | Pinned model manifest (`ARTIFACTS`), SHA-256 verification, Hugging Face & `hf-mirror.com` downloader |
 | `src/wav.rs` | Peak limiter (`0.99`), 24 kHz PCM16, WAV header encoder, pure-Rust MP3 (`rusty_mp3`, Apache-2.0, 96 kbps) & Ogg Opus (`opus-pure`, BSD-3-Clause, 32 kbps) encoders |
 | `src/srt.rs` | Pure-Rust `.srt`/`.vtt` subtitle parser, timeline audio aligner, and per-cue ZIP archive packer |
@@ -55,7 +55,7 @@ Do **not** regress any of the following invariants:
 9. **Audio Quality Bar & Pure-Rust License Hygiene**:
    - Keep all bundled dependencies compatible with **Apache-2.0** (no GPL/LGPL encoders such as `libmp3lame`/`sori-mp3-enc`/`shine-rs`; use pure-Rust Apache-2.0 `rusty_mp3`).
    - Do not bundle low-quality or CPU-unusable models (e.g. `luroufan-tts` was removed in `v0.2.3` due to noisy Common Voice audio; quantized `Kokoro-82M` ONNX was evaluated in `v0.3.0` and removed in `v0.3.1` due to uint8 ISTFTNet hiss and 0.27–0.30× real-time Intel CPU latency).
-   - Keep the core binary ultra-light; future ONNX engines (`v0.3.0`) must be opt-in / lazy-loaded.
+   - Keep the core binary ultra-light; ONNX engines (`Piper` in `v0.3.3+`) must remain opt-in, dynamically loaded (`ort` `load-dynamic`), and auto-clean `models/runtime/` when the last ONNX voice is deleted.
 
 ## 3. Build, Test & Release Workflow
 

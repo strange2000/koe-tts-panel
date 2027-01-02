@@ -2,6 +2,8 @@ pub mod aligned;
 pub mod bilingual;
 pub mod chibi;
 pub mod mili;
+pub mod onnx_rt;
+pub mod piper;
 
 use std::fs;
 use std::sync::atomic::AtomicBool;
@@ -12,6 +14,9 @@ use serde::Serialize;
 use crate::config::AppConfig;
 use crate::engine::chibi::{ChibiJaEngine, parse_ja_user_words};
 use crate::engine::mili::MiliEngine;
+use crate::engine::piper::{
+    PiperManager, contains_korean_hangul, find_piper_spec, piper_voice_is_downloaded,
+};
 use crate::paths::AppPaths;
 
 #[derive(Clone, Debug, Serialize)]
@@ -27,6 +32,7 @@ pub struct VoiceInfo {
 pub enum RouteTarget {
     Mili,
     Chibi,
+    Piper,
 }
 
 /// Strips leading `<style>...</style>` tags emitted by `dsh-mimo-speak`.
@@ -61,16 +67,19 @@ pub struct EngineManager {
     paths: AppPaths,
     mili: RwLock<Option<Arc<MiliEngine>>>,
     chibi: RwLock<Option<Arc<ChibiJaEngine>>>,
+    piper: PiperManager,
 }
 
 impl EngineManager {
     pub fn new(paths: AppPaths) -> Self {
+        let piper = PiperManager::new(paths.clone());
         let mgr = Self {
             paths,
             mili: RwLock::new(None),
             chibi: RwLock::new(None),
+            piper,
         };
-        // Eagerly try loading `mili` if already downloaded; `chibi` stays lazy until needed.
+        // Eagerly try loading `mili` if already downloaded; `chibi` & `piper` stay lazy until needed.
         let _ = mgr.ensure_mili();
         mgr
     }
@@ -101,13 +110,19 @@ impl EngineManager {
         self.chibi.read().unwrap().is_some()
     }
 
+    pub fn piper_loaded_count(&self) -> usize {
+        self.piper.loaded_count()
+    }
+
     pub fn unload_engine(&self, engine: &str) {
         match engine {
             "mili" => *self.mili.write().unwrap() = None,
             "chibi" => *self.chibi.write().unwrap() = None,
+            other if other.starts_with("piper") => self.piper.unload(other),
             _ => {
                 *self.mili.write().unwrap() = None;
                 *self.chibi.write().unwrap() = None;
+                self.piper.unload("all");
             }
         }
     }
@@ -116,6 +131,7 @@ impl EngineManager {
     pub fn reload_all(&self) -> Result<(), String> {
         *self.mili.write().unwrap() = None;
         *self.chibi.write().unwrap() = None;
+        self.piper.unload("all");
         // Re-load mili immediately if present; chibi remains lazy-loaded on next Japanese call.
         if self
             .paths
@@ -155,6 +171,7 @@ impl EngineManager {
                 gender: "male".into(),
             });
         }
+        voices.extend(self.piper.list_available_voices());
         voices
     }
 
@@ -231,6 +248,20 @@ impl EngineManager {
             requested.to_string()
         };
 
+        // Explicit Piper multilingual voices (piper_ko / piper_fr / piper_es / piper_pt)
+        if find_piper_spec(&mapped).is_some() {
+            return (RouteTarget::Piper, mapped);
+        }
+
+        // Auto-route Korean Hangul text to `piper_ko` if downloaded (for Bob / Pot Korean translation)
+        if contains_korean_hangul(text)
+            && let Some(ko_spec) = find_piper_spec("piper_ko")
+            && piper_voice_is_downloaded(&self.paths, ko_spec)
+            && onnx_rt::is_runtime_ready(&self.paths)
+        {
+            return (RouteTarget::Piper, "piper_ko".to_string());
+        }
+
         let is_ja_text = contains_japanese_kana(text);
         let chibi_available = self.paths.chibi_dir.join("chibi-tts-int8.gguf").exists()
             && self.paths.chibi_dir.join("chibi-yomi-int4.gguf").exists();
@@ -296,6 +327,12 @@ impl EngineManager {
                 })?;
                 engine.synthesize_stream(&text, &voice, eff_speed, cancel, on_chunk)?;
                 Ok((RouteTarget::Chibi, voice))
+            }
+            RouteTarget::Piper => {
+                let used = self
+                    .piper
+                    .synthesize_stream(&text, &voice, eff_speed, cancel, on_chunk)?;
+                Ok((RouteTarget::Piper, used))
             }
         }
     }

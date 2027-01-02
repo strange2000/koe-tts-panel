@@ -15,6 +15,10 @@ use crate::paths::AppPaths;
 pub enum EngineKind {
     Mili,
     Chibi,
+    PiperKo,
+    PiperFr,
+    PiperEs,
+    PiperPt,
 }
 
 impl EngineKind {
@@ -22,7 +26,18 @@ impl EngineKind {
         match self {
             Self::Mili => "mili",
             Self::Chibi => "chibi",
+            Self::PiperKo => "piper_ko",
+            Self::PiperFr => "piper_fr",
+            Self::PiperEs => "piper_es",
+            Self::PiperPt => "piper_pt",
         }
+    }
+
+    pub const fn is_piper(self) -> bool {
+        matches!(
+            self,
+            Self::PiperKo | Self::PiperFr | Self::PiperEs | Self::PiperPt
+        )
     }
 }
 
@@ -115,12 +130,89 @@ pub const ARTIFACTS: &[ModelArtifact] = &[
         expected_bytes: 193_974,
         sha256: Some("81fe65501b38d1428b8b23b721163d4cd80a2add9789f30fa1b66f799c0e5c3e"),
     },
+    // --- Piper multilingual FP32 VITS ONNX voices (MIT, opt-in per language) ---
+    ModelArtifact {
+        engine: EngineKind::PiperKo,
+        id: "piper-ko-onnx",
+        repo: "rhasspy/piper-voices",
+        remote_path: "ko/ko_KR/kss/medium/ko_KR-kss-medium.onnx",
+        local_name: "ko_KR-kss-medium.onnx",
+        expected_bytes: 63_221_984,
+        sha256: Some("4c734a734ae97d708ef94f147ad920d92b625a8a195b2c045ab3064c29ee0281"),
+    },
+    ModelArtifact {
+        engine: EngineKind::PiperKo,
+        id: "piper-ko-json",
+        repo: "rhasspy/piper-voices",
+        remote_path: "ko/ko_KR/kss/medium/ko_KR-kss-medium.onnx.json",
+        local_name: "ko_KR-kss-medium.onnx.json",
+        expected_bytes: 6_222,
+        sha256: None,
+    },
+    ModelArtifact {
+        engine: EngineKind::PiperFr,
+        id: "piper-fr-onnx",
+        repo: "rhasspy/piper-voices",
+        remote_path: "fr/fr_FR/siwis/medium/fr_FR-siwis-medium.onnx",
+        local_name: "fr_FR-siwis-medium.onnx",
+        expected_bytes: 63_221_984,
+        sha256: Some("b1d946fd68d0347155fa59bce0a018924abbef3c1561181db45ca463d83963ef"),
+    },
+    ModelArtifact {
+        engine: EngineKind::PiperFr,
+        id: "piper-fr-json",
+        repo: "rhasspy/piper-voices",
+        remote_path: "fr/fr_FR/siwis/medium/fr_FR-siwis-medium.onnx.json",
+        local_name: "fr_FR-siwis-medium.onnx.json",
+        expected_bytes: 6_369,
+        sha256: None,
+    },
+    ModelArtifact {
+        engine: EngineKind::PiperEs,
+        id: "piper-es-onnx",
+        repo: "rhasspy/piper-voices",
+        remote_path: "es/es_ES/davefx/medium/es_ES-davefx-medium.onnx",
+        local_name: "es_ES-davefx-medium.onnx",
+        expected_bytes: 63_221_984,
+        sha256: Some("d2c9224e122321aac3c33343957fff4d0f465226cb74c66b0f520ca3f8c0dd07"),
+    },
+    ModelArtifact {
+        engine: EngineKind::PiperEs,
+        id: "piper-es-json",
+        repo: "rhasspy/piper-voices",
+        remote_path: "es/es_ES/davefx/medium/es_ES-davefx-medium.onnx.json",
+        local_name: "es_ES-davefx-medium.onnx.json",
+        expected_bytes: 6_175,
+        sha256: None,
+    },
+    ModelArtifact {
+        engine: EngineKind::PiperPt,
+        id: "piper-pt-onnx",
+        repo: "rhasspy/piper-voices",
+        remote_path: "pt/pt_BR/faber/medium/pt_BR-faber-medium.onnx",
+        local_name: "pt_BR-faber-medium.onnx",
+        expected_bytes: 63_221_984,
+        sha256: Some("75e913eb463db0b6ac7ddf68d3e4c9ac19ace36dc3b710a81039b448352b8ffc"),
+    },
+    ModelArtifact {
+        engine: EngineKind::PiperPt,
+        id: "piper-pt-json",
+        repo: "rhasspy/piper-voices",
+        remote_path: "pt/pt_BR/faber/medium/pt_BR-faber-medium.onnx.json",
+        local_name: "pt_BR-faber-medium.onnx.json",
+        expected_bytes: 6_257,
+        sha256: None,
+    },
 ];
 
 pub fn artifact_local_path(paths: &AppPaths, a: &ModelArtifact) -> PathBuf {
     match a.engine {
         EngineKind::Mili => paths.mili_dir.join(a.local_name),
         EngineKind::Chibi => paths.chibi_dir.join(a.local_name),
+        EngineKind::PiperKo
+        | EngineKind::PiperFr
+        | EngineKind::PiperEs
+        | EngineKind::PiperPt => paths.piper_dir.join(a.local_name),
     }
 }
 
@@ -128,7 +220,15 @@ pub fn artifacts_for_filter(filter: &str) -> Vec<&'static ModelArtifact> {
     match filter.trim().to_ascii_lowercase().as_str() {
         "mili" => ARTIFACTS.iter().filter(|a| a.engine == EngineKind::Mili).collect(),
         "chibi" => ARTIFACTS.iter().filter(|a| a.engine == EngineKind::Chibi).collect(),
-        _ => ARTIFACTS.iter().collect(),
+        "piper_ko" => ARTIFACTS.iter().filter(|a| a.engine == EngineKind::PiperKo).collect(),
+        "piper_fr" => ARTIFACTS.iter().filter(|a| a.engine == EngineKind::PiperFr).collect(),
+        "piper_es" => ARTIFACTS.iter().filter(|a| a.engine == EngineKind::PiperEs).collect(),
+        "piper_pt" => ARTIFACTS.iter().filter(|a| a.engine == EngineKind::PiperPt).collect(),
+        // Default "all" downloads only the lightweight pure-Rust core engines (~19 MB).
+        _ => ARTIFACTS
+            .iter()
+            .filter(|a| matches!(a.engine, EngineKind::Mili | EngineKind::Chibi))
+            .collect(),
     }
 }
 
@@ -138,6 +238,9 @@ pub struct EngineModelStatus {
     pub name: String,
     pub languages: Vec<String>,
     pub license: String,
+    pub optional: bool,
+    pub requires_onnx: bool,
+    pub runtime_ready: bool,
     pub ready: bool,
     pub downloaded_files: usize,
     pub total_files: usize,
@@ -178,24 +281,61 @@ pub fn verify_file_integrity(path: &Path, expected_sha256: Option<&str>) -> bool
 }
 
 pub fn inspect_engine_statuses(paths: &AppPaths) -> Vec<EngineModelStatus> {
+    let ort_ready = crate::engine::onnx_rt::is_runtime_ready(paths);
     let specs = [
         (
             EngineKind::Mili,
             "mili-tts v0.3",
             vec!["zh".into(), "en".into()],
             "Apache-2.0",
+            false,
+            false,
         ),
         (
             EngineKind::Chibi,
             "chibi-tts",
             vec!["ja".into()],
             "Apache-2.0",
+            false,
+            false,
+        ),
+        (
+            EngineKind::PiperKo,
+            "Piper · 韩语 (KSS)",
+            vec!["ko".into()],
+            "MIT",
+            true,
+            true,
+        ),
+        (
+            EngineKind::PiperFr,
+            "Piper · 法语 (Siwis)",
+            vec!["fr".into()],
+            "MIT",
+            true,
+            true,
+        ),
+        (
+            EngineKind::PiperEs,
+            "Piper · 西班牙语 (DaveFX)",
+            vec!["es".into()],
+            "MIT",
+            true,
+            true,
+        ),
+        (
+            EngineKind::PiperPt,
+            "Piper · 葡萄牙语 (Faber)",
+            vec!["pt".into()],
+            "MIT",
+            true,
+            true,
         ),
     ];
 
     specs
         .into_iter()
-        .map(|(kind, name, languages, license)| {
+        .map(|(kind, name, languages, license, optional, requires_onnx)| {
             let list: Vec<&ModelArtifact> = ARTIFACTS.iter().filter(|a| a.engine == kind).collect();
             let mut downloaded_files = 0usize;
             let mut installed_bytes = 0u64;
@@ -210,12 +350,16 @@ pub fn inspect_engine_statuses(paths: &AppPaths) -> Vec<EngineModelStatus> {
                     installed_bytes += meta.len();
                 }
             }
+            let rt_ok = !requires_onnx || ort_ready;
             EngineModelStatus {
                 id: kind.id().into(),
                 name: name.into(),
                 languages,
                 license: license.into(),
-                ready: downloaded_files == list.len(),
+                optional,
+                requires_onnx,
+                runtime_ready: rt_ok,
+                ready: downloaded_files == list.len() && rt_ok,
                 downloaded_files,
                 total_files: list.len(),
                 installed_bytes,
@@ -234,6 +378,10 @@ pub fn delete_engine_models(paths: &AppPaths, engine: &str) -> Result<usize, Str
             removed += 1;
         }
     }
+    // Automatically clean up the ONNX Runtime shared library once no Piper voices remain.
+    if engine.starts_with("piper") && !crate::engine::piper::any_piper_voice_downloaded(paths) {
+        crate::engine::onnx_rt::remove_local_runtime(paths);
+    }
     Ok(removed)
 }
 
@@ -249,8 +397,20 @@ pub async fn download_models(
         .map_err(|e| format!("failed to create model directories: {e}"))?;
 
     let list = artifacts_for_filter(filter);
+    let needs_ort = list.iter().any(|a| a.engine.is_piper());
+    let ort_extra_bytes = if needs_ort && !crate::engine::onnx_rt::is_runtime_ready(paths) {
+        crate::engine::onnx_rt::current_runtime_artifact()
+            .map(|s| s.expected_bytes)
+            .unwrap_or(0)
+    } else {
+        0
+    };
     let total_files = list.len();
-    let total_bytes: u64 = list.iter().map(|a| a.expected_bytes).sum();
+    let total_bytes: u64 = list
+        .iter()
+        .map(|a| a.expected_bytes)
+        .sum::<u64>()
+        .saturating_add(ort_extra_bytes);
     let base = mirror_base.trim().trim_end_matches('/');
     let base = if base.is_empty() {
         "https://huggingface.co"
@@ -273,9 +433,18 @@ pub async fn download_models(
         };
     }
 
+    if needs_ort
+        && let Err(e) =
+            crate::engine::onnx_rt::ensure_runtime_downloaded(paths, progress.clone(), print_cli)
+                .await
+    {
+        mark_progress_error(&progress, &e).await;
+        return Err(e);
+    }
+
     let client = build_http_client()?;
 
-    let mut accumulated_bytes: u64 = 0;
+    let mut accumulated_bytes: u64 = ort_extra_bytes;
 
     for (idx, art) in list.iter().enumerate() {
         let dest = artifact_local_path(paths, art);

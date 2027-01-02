@@ -13,14 +13,14 @@
 
 <p align="center">
   <a href="LICENSE"><img alt="License Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-3fb950?style=flat-square"></a>
-  <a href="https://github.com/strange2000/koe-tts-panel/releases"><img alt="Version 0.3.2" src="https://img.shields.io/badge/version-0.3.2-d29922?style=flat-square"></a>
+  <a href="https://github.com/strange2000/koe-tts-panel/releases"><img alt="Version 0.3.3" src="https://img.shields.io/badge/version-0.3.3-d29922?style=flat-square"></a>
   <img alt="Pure Rust" src="https://img.shields.io/badge/pure-Rust-f97316?style=flat-square">
-  <img alt="Languages ZH EN JA" src="https://img.shields.io/badge/languages-ZH%20%C2%B7%20EN%20%C2%B7%20JA-2f81f7?style=flat-square">
+  <img alt="Languages ZH EN JA KO FR ES PT" src="https://img.shields.io/badge/languages-ZH%20%C2%B7%20EN%20%C2%B7%20JA%20%C2%B7%20KO%20%C2%B7%20FR%20%C2%B7%20ES%20%C2%B7%20PT-2f81f7?style=flat-square">
   <img alt="API OpenAI + MiMo" src="https://img.shields.io/badge/API-OpenAI%20%2B%20MiMo-8b5cf6?style=flat-square">
   <img alt="Platforms Windows macOS Linux" src="https://img.shields.io/badge/platform-Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-8b949e?style=flat-square">
 </p>
 
-**一个纯 Rust 单文件、免装 Python/Docker、纯 CPU 极速离线运行的多语种（中 / 英 / 日）桌面语音面板与本地 TTS 服务端。**
+**一个纯 Rust 单文件、免装 Python/Docker、纯 CPU 极速离线运行的多语种（中 / 英 / 日 + 可选韩 / 法 / 西 / 葡）桌面语音面板与本地 TTS 服务端。**
 
 双击即用：不需要命令行、不需要显卡、不需要把文本发给任何云端——既可以直接当**本地离线配音软件**试听导出 `.wav`，也可以静默驻留在托盘/菜单栏，通过 **OpenAI TTS** 与 **MiMo TTS** 双协议给 DSH、Pot、Bob、Cherry Studio、SillyTavern、Open WebUI 等软件供电。
 
@@ -35,7 +35,7 @@
 | 项目 | 说明 |
 |---|---|
 | 形态 | 纯 Rust 单文件便携应用（Windows `.exe` ~11 MB / macOS `.app` / Linux 无头二进制） |
-| 内置引擎 | **`mili-tts` v0.3**（中文 + 英文，5.1 MB 底座 + 126 KB/音色）+ **`chibi-tts`**（日语，按需懒加载） |
+| 内置引擎 | 默认轻量双引擎 **`mili-tts` v0.3**（中/英，5.1 MB + 126 KB/音色）+ **`chibi-tts`**（日，按需懒加载）；可选 **`Piper` FP32 VITS 多语种扩展**（韩/法/西/葡，纯 Rust MIT `piper-plus-g2p` + 按需动态加载 ONNX Runtime，卸载最后一个扩展音色时自动清理运行时） |
 | 桌面界面 | Windows **WinUI 3 + 原生 Mica 材质** 侧栏与任务栏托盘（Win10 自动优雅降级，无黑框）；macOS **Apple HIG + 原生毛玻璃（Vibrancy）** 侧栏与顶部菜单栏（开窗动态显示 Dock 图标，关窗退回菜单栏自动隐藏）；浏览器访问提供**简洁现代通用 Web 界面** |
 | 后台占用 | 关窗即销毁 WebView，静默常驻约 **80 MB 内存、0% CPU**；纯 CPU 合成 **17–30× 实时**（24 kHz 单声道） |
 | 兼容协议 | **OpenAI TTS**（`/v1/audio/speech`，支持 `wav`/`mp3`/`opus`/`pcm`）+ **MiMo TTS**（`/v1/chat/completions`，非流式 WAV/MP3/Opus + `stream: true` 逐句 SSE PCM）+ **MCP Server**（`koe-tts-panel mcp` stdio） |
@@ -55,7 +55,7 @@
 
 * 🖥️ **三端原生质感，零 Electron 臃肿**：基于 Rust 原生 `tao + tray-icon + wry`，复用系统自带 WebView2 / WKWebView，无黑框、关窗即释放窗口内存并自动隐藏 macOS Dock 图标；Windows 精简系统若缺 WebView2，**自动优雅降级至默认浏览器**，永不闪退。
 * 🌐 **全配置图形化**：配音试听与 WAV 导出、模型一键下载与 SHA-256 校验（支持 `hf-mirror.com` 国内镜像）、中/英/日三语自定义发音词典（原子校验热生效）、音色映射与端口设置，全部在面板内点点鼠标完成。
-* 🔀 **智能语种路由 & 断连秒停**：自动识别日文假名走 `chibi-tts`，中文/英文/中英混排走 `mili-tts`；流式播报时如果客户端按下 `Esc` 打断，服务端立刻取消后续句子合成，不浪费 CPU。
+* 🔀 **智能语种路由 & 断连秒停**：自动识别日文假名走 `chibi-tts`，韩文谚文走可选 `piper_ko`（已下载时），中文/英文/中英混排走 `mili-tts`；流式播报时如果客户端按下 `Esc` 打断，服务端立刻取消后续句子合成，不浪费 CPU。
 * 🧩 **126 KB 音色自动发现**：往 `models/mili/` 里放入新的 `.film.gguf` 音色文件，在面板或托盘点一下「重新加载」即可直接上线，无需重编译。
 * 📁 **纯绿色便携，双系统共享友好**：默认以程序所在目录（macOS 下为 `.app` 所在父目录）为数据根目录，绝不往 `C:\Users` 或注册表写垃圾；Windows 与 macOS 双系统可把成品放进共享盘同一目录，共用同一份 ~19 MB 模型、词典和 `config.toml`（且保存设置时自动保留未来版本新增的未知字段，跨版本混用不丢配置）。
 * 🔄 **零后台联网 · 手动一键原地更新**：坚持纯离线隐私，绝不静默弹窗或后台偷跑更新检查；需要升级时在面板或托盘点一下「检查更新」，强制核对 `SHA256SUMS.txt`（fail closed：缺失或无法校验时安全中止）并校验压缩包路径防穿越后原地热更新重启（保留全部模型、词典与配置），同时提供一键直达 GitHub Releases 下载页手动覆盖。
