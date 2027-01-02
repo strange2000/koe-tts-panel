@@ -15,6 +15,7 @@ use crate::paths::AppPaths;
 pub enum EngineKind {
     Mili,
     Chibi,
+    Kokoro,
 }
 
 impl EngineKind {
@@ -22,6 +23,7 @@ impl EngineKind {
         match self {
             Self::Mili => "mili",
             Self::Chibi => "chibi",
+            Self::Kokoro => "kokoro",
         }
     }
 }
@@ -115,12 +117,68 @@ pub const ARTIFACTS: &[ModelArtifact] = &[
         expected_bytes: 193_974,
         sha256: Some("81fe65501b38d1428b8b23b721163d4cd80a2add9789f30fa1b66f799c0e5c3e"),
     },
+    // --- kokoro-82m v1.1-zh (Opt-in HD Chinese + English ONNX, Apache-2.0) ---
+    ModelArtifact {
+        engine: EngineKind::Kokoro,
+        id: "kokoro-model",
+        repo: "onnx-community/Kokoro-82M-v1.1-zh-ONNX",
+        remote_path: "onnx/model_quantized.onnx",
+        local_name: "model_quantized.onnx",
+        expected_bytes: 127_356_597,
+        sha256: Some("a39469be791eeaa3089c1ed5e58b8731d1f2462ea0e7dae2bc44388e58f973d8"),
+    },
+    ModelArtifact {
+        engine: EngineKind::Kokoro,
+        id: "kokoro-zf001",
+        repo: "onnx-community/Kokoro-82M-v1.1-zh-ONNX",
+        remote_path: "voices/zf_001.bin",
+        local_name: "voices/zf_001.bin",
+        expected_bytes: 522_240,
+        sha256: Some("0a89ec12bb93fb9c74077924daf02568baad64e1f869389f5aaee01a386035f8"),
+    },
+    ModelArtifact {
+        engine: EngineKind::Kokoro,
+        id: "kokoro-zf002",
+        repo: "onnx-community/Kokoro-82M-v1.1-zh-ONNX",
+        remote_path: "voices/zf_002.bin",
+        local_name: "voices/zf_002.bin",
+        expected_bytes: 522_240,
+        sha256: Some("452f96e1e3c20b14b228b5336a8d7e833b105f837d98ef53b4ddfce18eed39bf"),
+    },
+    ModelArtifact {
+        engine: EngineKind::Kokoro,
+        id: "kokoro-zm010",
+        repo: "onnx-community/Kokoro-82M-v1.1-zh-ONNX",
+        remote_path: "voices/zm_010.bin",
+        local_name: "voices/zm_010.bin",
+        expected_bytes: 522_240,
+        sha256: Some("73b088f7e0dc47adca4d6a642ee68843df90ff56ec2800c29d96609989d6de0a"),
+    },
+    ModelArtifact {
+        engine: EngineKind::Kokoro,
+        id: "kokoro-af-maple",
+        repo: "onnx-community/Kokoro-82M-v1.1-zh-ONNX",
+        remote_path: "voices/af_maple.bin",
+        local_name: "voices/af_maple.bin",
+        expected_bytes: 522_240,
+        sha256: Some("bd5b230b916ea98c67a3a7a833a3ce43e535ce56a81503f4166ee9390b9ddeeb"),
+    },
+    ModelArtifact {
+        engine: EngineKind::Kokoro,
+        id: "kokoro-bf-vale",
+        repo: "onnx-community/Kokoro-82M-v1.1-zh-ONNX",
+        remote_path: "voices/bf_vale.bin",
+        local_name: "voices/bf_vale.bin",
+        expected_bytes: 522_240,
+        sha256: Some("2536f7922d31d96e994135ac2bb73f5a3c01326476200513c57d988822c6ca4d"),
+    },
 ];
 
 pub fn artifact_local_path(paths: &AppPaths, a: &ModelArtifact) -> PathBuf {
     match a.engine {
         EngineKind::Mili => paths.mili_dir.join(a.local_name),
         EngineKind::Chibi => paths.chibi_dir.join(a.local_name),
+        EngineKind::Kokoro => paths.kokoro_dir.join(a.local_name),
     }
 }
 
@@ -128,7 +186,13 @@ pub fn artifacts_for_filter(filter: &str) -> Vec<&'static ModelArtifact> {
     match filter.trim().to_ascii_lowercase().as_str() {
         "mili" => ARTIFACTS.iter().filter(|a| a.engine == EngineKind::Mili).collect(),
         "chibi" => ARTIFACTS.iter().filter(|a| a.engine == EngineKind::Chibi).collect(),
-        _ => ARTIFACTS.iter().collect(),
+        "kokoro" => ARTIFACTS.iter().filter(|a| a.engine == EngineKind::Kokoro).collect(),
+        // Default "all" downloads only the lightweight pure-Rust core engines (~19 MB);
+        // heavy HD ONNX engines like Kokoro remain strictly opt-in.
+        _ => ARTIFACTS
+            .iter()
+            .filter(|a| matches!(a.engine, EngineKind::Mili | EngineKind::Chibi))
+            .collect(),
     }
 }
 
@@ -138,6 +202,9 @@ pub struct EngineModelStatus {
     pub name: String,
     pub languages: Vec<String>,
     pub license: String,
+    pub optional: bool,
+    pub requires_onnx: bool,
+    pub runtime_ready: bool,
     pub ready: bool,
     pub downloaded_files: usize,
     pub total_files: usize,
@@ -178,24 +245,37 @@ pub fn verify_file_integrity(path: &Path, expected_sha256: Option<&str>) -> bool
 }
 
 pub fn inspect_engine_statuses(paths: &AppPaths) -> Vec<EngineModelStatus> {
+    let ort_ready = crate::engine::onnx_rt::is_runtime_ready(paths);
     let specs = [
         (
             EngineKind::Mili,
             "mili-tts v0.3",
             vec!["zh".into(), "en".into()],
             "Apache-2.0",
+            false,
+            false,
         ),
         (
             EngineKind::Chibi,
             "chibi-tts",
             vec!["ja".into()],
             "Apache-2.0",
+            false,
+            false,
+        ),
+        (
+            EngineKind::Kokoro,
+            "Kokoro-82M v1.1-zh (HD ONNX)",
+            vec!["zh".into(), "en".into()],
+            "Apache-2.0",
+            true,
+            true,
         ),
     ];
 
     specs
         .into_iter()
-        .map(|(kind, name, languages, license)| {
+        .map(|(kind, name, languages, license, optional, requires_onnx)| {
             let list: Vec<&ModelArtifact> = ARTIFACTS.iter().filter(|a| a.engine == kind).collect();
             let mut downloaded_files = 0usize;
             let mut installed_bytes = 0u64;
@@ -210,12 +290,16 @@ pub fn inspect_engine_statuses(paths: &AppPaths) -> Vec<EngineModelStatus> {
                     installed_bytes += meta.len();
                 }
             }
+            let rt_ok = !requires_onnx || ort_ready;
             EngineModelStatus {
                 id: kind.id().into(),
                 name: name.into(),
                 languages,
                 license: license.into(),
-                ready: downloaded_files == list.len(),
+                optional,
+                requires_onnx,
+                runtime_ready: rt_ok,
+                ready: downloaded_files == list.len() && rt_ok,
                 downloaded_files,
                 total_files: list.len(),
                 installed_bytes,
@@ -249,8 +333,20 @@ pub async fn download_models(
         .map_err(|e| format!("failed to create model directories: {e}"))?;
 
     let list = artifacts_for_filter(filter);
+    let needs_ort = list.iter().any(|a| a.engine == EngineKind::Kokoro);
+    let ort_extra_bytes = if needs_ort && !crate::engine::onnx_rt::is_runtime_ready(paths) {
+        crate::engine::onnx_rt::current_runtime_artifact()
+            .map(|s| s.expected_bytes)
+            .unwrap_or(0)
+    } else {
+        0
+    };
     let total_files = list.len();
-    let total_bytes: u64 = list.iter().map(|a| a.expected_bytes).sum();
+    let total_bytes: u64 = list
+        .iter()
+        .map(|a| a.expected_bytes)
+        .sum::<u64>()
+        .saturating_add(ort_extra_bytes);
     let base = mirror_base.trim().trim_end_matches('/');
     let base = if base.is_empty() {
         "https://huggingface.co"
@@ -273,9 +369,14 @@ pub async fn download_models(
         };
     }
 
+    if needs_ort && let Err(e) = crate::engine::onnx_rt::ensure_runtime_downloaded(paths, progress.clone(), print_cli).await {
+        mark_progress_error(&progress, &e).await;
+        return Err(e);
+    }
+
     let client = build_http_client()?;
 
-    let mut accumulated_bytes: u64 = 0;
+    let mut accumulated_bytes: u64 = ort_extra_bytes;
 
     for (idx, art) in list.iter().enumerate() {
         let dest = artifact_local_path(paths, art);

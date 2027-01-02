@@ -12,7 +12,7 @@
 | `src/paths.rs` | Portable data root resolution (`KOE_TTS_DATA_DIR`, `--data-dir`, exe dir, or `.app` parent dir on macOS) + Windows WebView2 temp dir |
 | `src/config.rs` | `AppConfig` (`config.toml`), `allow_remote`/`api_token` validation, and `#[serde(flatten)] extra` forward-compatibility |
 | `src/autostart.rs` | OS-native silent auto-start at login (Windows `HKCU\...\Run`, macOS `LaunchAgents`, Linux XDG `.desktop`) |
-| `src/engine/` | `EngineManager` + `mili.rs` (`mili-tts` ZH/EN + 126 KB `.film.gguf` hot-scan) + `chibi.rs` (`chibi-tts` JA, lazy-loaded) + `bilingual.rs` |
+| `src/engine/` | `EngineManager` + `mili.rs` (`mili-tts` ZH/EN + 126 KB `.film.gguf` hot-scan) + `chibi.rs` (`chibi-tts` JA, lazy-loaded) + `bilingual.rs` + `onnx_rt.rs` (opt-in dynamic ONNX Runtime `ort` `load-dynamic`) + `kokoro.rs` (opt-in HD `Kokoro-82M v1.1-zh` ONNX engine) |
 | `src/registry.rs` | Pinned model manifest (`ARTIFACTS`), SHA-256 verification, Hugging Face & `hf-mirror.com` downloader |
 | `src/wav.rs` | Peak limiter (`0.99`), 24 kHz PCM16, WAV header encoder, pure-Rust MP3 (`rusty_mp3`, Apache-2.0, 96 kbps) & Ogg Opus (`opus-pure`, BSD-3-Clause, 32 kbps) encoders |
 | `src/srt.rs` | Pure-Rust `.srt`/`.vtt` subtitle parser, timeline audio aligner, and per-cue ZIP archive packer |

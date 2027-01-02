@@ -11,6 +11,9 @@ pub struct AppPaths {
     pub models_dir: PathBuf,
     pub mili_dir: PathBuf,
     pub chibi_dir: PathBuf,
+    pub kokoro_dir: PathBuf,
+    pub kokoro_voices_dir: PathBuf,
+    pub runtime_dir: PathBuf,
     pub dicts_dir: PathBuf,
     pub config_file: PathBuf,
     pub log_file: PathBuf,
@@ -25,6 +28,9 @@ impl AppPaths {
         let models_dir = root.join("models");
         let mili_dir = models_dir.join("mili");
         let chibi_dir = models_dir.join("chibi");
+        let kokoro_dir = models_dir.join("kokoro");
+        let kokoro_voices_dir = kokoro_dir.join("voices");
+        let runtime_dir = models_dir.join("runtime").join(runtime_platform_tag());
         let dicts_dir = root.join("dicts");
         let config_file = root.join("config.toml");
         let log_file = root.join("koe-tts-panel.log");
@@ -34,6 +40,9 @@ impl AppPaths {
             models_dir,
             mili_dir,
             chibi_dir,
+            kokoro_dir,
+            kokoro_voices_dir,
+            runtime_dir,
             dicts_dir,
             config_file,
             log_file,
@@ -44,6 +53,8 @@ impl AppPaths {
         fs::create_dir_all(&self.root)?;
         fs::create_dir_all(&self.mili_dir)?;
         fs::create_dir_all(&self.chibi_dir)?;
+        fs::create_dir_all(&self.kokoro_voices_dir)?;
+        fs::create_dir_all(&self.runtime_dir)?;
         fs::create_dir_all(&self.dicts_dir)?;
         Ok(())
     }
@@ -65,6 +76,34 @@ impl AppPaths {
     #[cfg(target_os = "windows")]
     pub fn webview_temp_dir() -> PathBuf {
         std::env::temp_dir().join("koe-tts-panel-wv2")
+    }
+}
+
+fn runtime_platform_tag() -> &'static str {
+    #[cfg(all(target_os = "windows", target_arch = "x86_64"))]
+    {
+        "win-x64"
+    }
+    #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+    {
+        "osx-arm64"
+    }
+    #[cfg(all(target_os = "macos", target_arch = "x86_64"))]
+    {
+        "osx-x86_64"
+    }
+    #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+    {
+        "linux-x64"
+    }
+    #[cfg(not(any(
+        all(target_os = "windows", target_arch = "x86_64"),
+        all(target_os = "macos", target_arch = "aarch64"),
+        all(target_os = "macos", target_arch = "x86_64"),
+        all(target_os = "linux", target_arch = "x86_64"),
+    )))]
+    {
+        "generic"
     }
 }
 

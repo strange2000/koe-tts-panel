@@ -1,7 +1,9 @@
 pub mod aligned;
 pub mod bilingual;
 pub mod chibi;
+pub mod kokoro;
 pub mod mili;
+pub mod onnx_rt;
 
 use std::fs;
 use std::sync::atomic::AtomicBool;
@@ -11,6 +13,7 @@ use serde::Serialize;
 
 use crate::config::AppConfig;
 use crate::engine::chibi::{ChibiJaEngine, parse_ja_user_words};
+use crate::engine::kokoro::{KOKORO_MODEL_FILENAME, KokoroEngine, kokoro_voice_info, scan_voice_ids};
 use crate::engine::mili::MiliEngine;
 use crate::paths::AppPaths;
 
@@ -27,6 +30,7 @@ pub struct VoiceInfo {
 pub enum RouteTarget {
     Mili,
     Chibi,
+    Kokoro,
 }
 
 /// Strips leading `<style>...</style>` tags emitted by `dsh-mimo-speak`.
@@ -61,6 +65,7 @@ pub struct EngineManager {
     paths: AppPaths,
     mili: RwLock<Option<Arc<MiliEngine>>>,
     chibi: RwLock<Option<Arc<ChibiJaEngine>>>,
+    kokoro: RwLock<Option<Arc<KokoroEngine>>>,
 }
 
 impl EngineManager {
@@ -69,8 +74,9 @@ impl EngineManager {
             paths,
             mili: RwLock::new(None),
             chibi: RwLock::new(None),
+            kokoro: RwLock::new(None),
         };
-        // Eagerly try loading `mili` if already downloaded; `chibi` stays lazy until needed.
+        // Eagerly try loading `mili` if already downloaded; `chibi` & `kokoro` stay lazy until needed.
         let _ = mgr.ensure_mili();
         mgr
     }
@@ -93,6 +99,15 @@ impl EngineManager {
         Ok(loaded)
     }
 
+    pub fn ensure_kokoro(&self) -> Result<Arc<KokoroEngine>, String> {
+        if let Some(existing) = self.kokoro.read().unwrap().as_ref() {
+            return Ok(Arc::clone(existing));
+        }
+        let loaded = Arc::new(KokoroEngine::load(&self.paths)?);
+        *self.kokoro.write().unwrap() = Some(Arc::clone(&loaded));
+        Ok(loaded)
+    }
+
     pub fn is_mili_loaded(&self) -> bool {
         self.mili.read().unwrap().is_some()
     }
@@ -101,21 +116,28 @@ impl EngineManager {
         self.chibi.read().unwrap().is_some()
     }
 
+    pub fn is_kokoro_loaded(&self) -> bool {
+        self.kokoro.read().unwrap().is_some()
+    }
+
     pub fn unload_engine(&self, engine: &str) {
         match engine {
             "mili" => *self.mili.write().unwrap() = None,
             "chibi" => *self.chibi.write().unwrap() = None,
+            "kokoro" => *self.kokoro.write().unwrap() = None,
             _ => {
                 *self.mili.write().unwrap() = None;
                 *self.chibi.write().unwrap() = None;
+                *self.kokoro.write().unwrap() = None;
             }
         }
     }
 
-    /// Hot-reloads models, `.film.gguf` voice adapters, and all user pronunciation dictionaries.
+    /// Hot-reloads models, `.film.gguf` voice adapters, Kokoro `.bin` voices, and all user pronunciation dictionaries.
     pub fn reload_all(&self) -> Result<(), String> {
         *self.mili.write().unwrap() = None;
         *self.chibi.write().unwrap() = None;
+        *self.kokoro.write().unwrap() = None;
         // Re-load mili immediately if present; chibi remains lazy-loaded on next Japanese call.
         if self
             .paths
@@ -155,6 +177,16 @@ impl EngineManager {
                 gender: "male".into(),
             });
         }
+        // List Kokoro-82M HD voices lazily without forcing ONNX session load.
+        if let Some(k) = self.kokoro.read().unwrap().as_ref() {
+            voices.extend(k.voices());
+        } else if self.paths.kokoro_dir.join(KOKORO_MODEL_FILENAME).exists()
+            && onnx_rt::is_runtime_ready(&self.paths)
+        {
+            for id in scan_voice_ids(&self.paths.kokoro_voices_dir) {
+                voices.push(kokoro_voice_info(&id));
+            }
+        }
         voices
     }
 
@@ -169,9 +201,12 @@ impl EngineManager {
                 let count = probe.replace_user_dict(content)?;
                 fs::write(self.paths.zh_dict_path(), content)
                     .map_err(|e| format!("failed to save zh dict: {e}"))?;
-                // Reload mili engine to pick up new dictionary cleanly.
+                // Reload mili / kokoro engines to pick up new dictionary cleanly.
                 if self.is_mili_loaded() {
                     *self.mili.write().unwrap() = Some(Arc::new(MiliEngine::load(&self.paths)?));
+                }
+                if self.is_kokoro_loaded() {
+                    *self.kokoro.write().unwrap() = Some(Arc::new(KokoroEngine::load(&self.paths)?));
                 }
                 Ok(count)
             }
@@ -182,6 +217,9 @@ impl EngineManager {
                     .map_err(|e| format!("failed to save en dict: {e}"))?;
                 if self.is_mili_loaded() {
                     *self.mili.write().unwrap() = Some(Arc::new(MiliEngine::load(&self.paths)?));
+                }
+                if self.is_kokoro_loaded() {
+                    *self.kokoro.write().unwrap() = Some(Arc::new(KokoroEngine::load(&self.paths)?));
                 }
                 Ok(count)
             }
@@ -255,6 +293,22 @@ impl EngineManager {
             return (RouteTarget::Chibi, ja_voice.to_string());
         }
 
+        // Explicit Kokoro-82M HD voices (either loaded or present as `models/kokoro/voices/<id>.bin`)
+        let is_kokoro_voice = self
+            .kokoro
+            .read()
+            .unwrap()
+            .as_ref()
+            .is_some_and(|k| k.has_voice(&mapped))
+            || self
+                .paths
+                .kokoro_voices_dir
+                .join(format!("{mapped}.bin"))
+                .is_file();
+        if is_kokoro_voice && !is_ja_text {
+            return (RouteTarget::Kokoro, mapped);
+        }
+
         let zh_en_voice = if mapped == "auto" || mapped == "default" {
             cfg.default_zh_en_voice.clone()
         } else {
@@ -296,6 +350,13 @@ impl EngineManager {
                 })?;
                 engine.synthesize_stream(&text, &voice, eff_speed, cancel, on_chunk)?;
                 Ok((RouteTarget::Chibi, voice))
+            }
+            RouteTarget::Kokoro => {
+                let engine = self.ensure_kokoro().map_err(|e| {
+                    format!("Kokoro-82M HD engine not ready ({e}). Download Kokoro in Model Management.")
+                })?;
+                let used = engine.synthesize_stream(&text, &voice, Some(eff_speed), cancel, on_chunk)?;
+                Ok((RouteTarget::Kokoro, used))
             }
         }
     }

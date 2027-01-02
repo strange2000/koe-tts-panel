@@ -1139,7 +1139,7 @@
           </div>
           <div style="display:flex;gap:8px;">
             <button class="btn btn-sm" onclick="openDataDir()">打开目录</button>
-            <button class="btn btn-primary btn-sm" id="btn-dl-all" onclick="startDownload('all')">一键下载全部 (~19 MB)</button>
+            <button class="btn btn-primary btn-sm" id="btn-dl-all" onclick="startDownload('all')">一键下载轻量核心 (~19 MB)</button>
           </div>
         </div>
 
@@ -1870,17 +1870,23 @@
       const card = document.createElement("div");
       card.className = "card";
       card.style.marginBottom = "0";
+      const tierBadge = m.optional
+        ? `<span class="badge">高清 ONNX · 可选</span>`
+        : `<span class="badge">轻量默认</span>`;
+      const rtLine = m.requires_onnx
+        ? `<br/>ONNX 运行时：${m.runtime_ready ? "已就绪（按需动态加载）" : "未安装（下载模型时自动拉取并校验）"}`
+        : "";
       card.innerHTML = `
         <div class="card-title">
-          <span>${m.name}</span>
+          <span style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">${m.name} ${tierBadge}</span>
           <span class="badge ${m.ready ? "ok" : "warn"}">${m.ready ? "已就绪" : "未下载"}</span>
         </div>
         <div class="row-hint" style="margin-bottom:12px;">
           语种：${m.languages.join(" / ").toUpperCase()} · 协议：${m.license}<br/>
-          体积：${curMb} / ${mb} MB（${m.downloaded_files}/${m.total_files} 文件）
+          体积：${curMb} / ${mb} MB（${m.downloaded_files}/${m.total_files} 文件）${rtLine}
         </div>
         <div style="display:flex;gap:8px;">
-          <button class="btn btn-primary btn-sm" onclick="startDownload('${m.id}')">${m.ready ? "重新校验" : "下载模型"}</button>
+          <button class="btn btn-primary btn-sm" onclick="startDownload('${m.id}')">${m.ready ? "重新校验" : (m.optional ? "下载高清模型" : "下载模型")}</button>
           ${m.downloaded_files > 0 ? `<button class="btn btn-danger btn-sm" onclick="deleteModels('${m.id}')">删除</button>` : ""}
         </div>
       `;
