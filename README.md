@@ -130,7 +130,7 @@
 | 客户端 | 协议 | 怎么填 |
 |---|---|---|
 | 🤖 **[DSH](https://www.deepseek.com/harness/) ([`dsh-mimo-speak`](https://github.com/F-YXL/dsh-mimo-speak))** | MiMo（流式 SSE PCM + `Esc` 秒断） | 「设置 → MiMo 朗读」→ **接口地址** 改为 `http://127.0.0.1:18765/v1`（原 Key 不动，点「恢复默认」随时切回官方云端） |
-| 🪟 **[Pot](https://pot-app.com/) ([`pot-mimo-tts`](https://github.com/strange2000/pot-mimo-tts) v0.1.2+)** | MiMo（内置「服务源」下拉一键切云端/本地） | 将 **「服务源」** 切为 **本地离线兼容服务**（默认 `127.0.0.1:18765`，保留原 Key，随时一键切回云端） |
+| 🪟 **[Pot](https://pot-app.com/) ([`pot-mimo-tts`](https://github.com/strange2000/pot-mimo-tts) v0.1.5+)** | MiMo（内置「服务源」一键切云端/本地 + 自动透传 `X-Koe-Lang` 语种） | 将 **「服务源」** 切为 **本地离线兼容服务**（默认 `localhost:18765`，保留原 Key，查单个法/西/葡/韩单词也能精准路由） |
 | 🍎 **[Bob](https://bobtranslate.com) ([`bob-mimo-tts`](https://github.com/strange2000/bob-mimo-tts) v0.1.6+)** | MiMo（内置「服务源」一键切云端/本地 + 自动透传 `X-Koe-Lang` 语种） | 将 **「服务源」** 切为 **本地离线兼容服务**（查单个法/西/葡/韩单词也能精准路由对应语种） |
 | 💬 **Cherry Studio / SillyTavern / Open WebUI / LobeChat / Home Assistant** | OpenAI TTS | 选 OpenAI TTS → Base URL 填 `http://127.0.0.1:18765/v1`，Model 填 `tts-1` 或 `koe-auto`，Key 填 `local` |
 
@@ -251,7 +251,7 @@ koe-tts-panel --data-dir "D:\MyTTSData" serve --headless --port 18765
 * [x] **v0.1.0–v0.1.16**：`mili-tts`（中英双语 + 126 KB 音色自动扫描 + 运行时词典）+ `chibi-tts`（日语懒加载 + 重音词典）、OpenAI & MiMo 双协议、WinUI 3 Mica / macOS HIG / Web 三套界面、托盘/菜单栏、四平台云端发版与安全边界加固
 * [x] **v0.2.0–v0.2.7**：纯 Rust MP3 & Ogg Opus 编码导出、内置离线 MCP Server（`koe-tts-panel mcp`）、三端开机静默自启、macOS 浅/深色原生毛玻璃与动态 Dock 图标恢复、纯 Rust `.srt` 字幕批量配音（合并时间轴 / 逐句 ZIP）
 * [x] **v0.3.3–v0.3.6**：可选 **Piper FP32 VITS 多语种引擎**（韩/法/西/葡共 11 个精选 MIT 音色，含单文件双说话人 `UPMC` / `Sharvard`，纯 Rust MIT `piper-plus-g2p` 零 GPL + 按需动态加载 ONNX Runtime + 卸载自动清理）、按语种分组的模型管理与音色选择器、动态语种示例按钮、`X-Koe-Lang` 语种透传 + 拉丁语系自动识别、以及「🌸 日式英语（Japanglish）」彩蛋开关
-* [ ] **后续计划**：Windows 端 `pot-mimo-tts` 同步透传 `X-Koe-Lang`、双系统共享盘实测、用户自定义 Piper `.onnx` 热扫描与更多轻量高品质引擎评估
+* [ ] **后续计划**：双系统共享盘实测、用户自定义 Piper `.onnx` 热扫描与更多轻量高品质引擎评估
 
 ---
 

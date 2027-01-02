@@ -130,7 +130,7 @@ Default listen address: `http://127.0.0.1:18765` (configurable in **Settings**):
 | Client | Protocol | Configuration |
 |---|---|---|
 | 🤖 **[DSH](https://www.deepseek.com/harness/) ([`dsh-mimo-speak`](https://github.com/F-YXL/dsh-mimo-speak))** | MiMo (SSE PCM streaming + `Esc` abort) | *Settings → MiMo Speak* → set **Endpoint base** to `http://127.0.0.1:18765/v1` (keep your real API key; click *Reset* anytime for cloud MiMo) |
-| 🪟 **[Pot](https://pot-app.com/) ([`pot-mimo-tts`](https://github.com/strange2000/pot-mimo-tts) v0.1.2+)** | MiMo (built-in Cloud / Local source switcher) | Switch **Provider** to **Local Compatible Server** (defaults to `127.0.0.1:18765`, keeps your MiMo API key intact) |
+| 🪟 **[Pot](https://pot-app.com/) ([`pot-mimo-tts`](https://github.com/strange2000/pot-mimo-tts) v0.1.5+)** | MiMo (Cloud / Local switcher + `X-Koe-Lang` forwarding) | Switch **Provider** to **Local Compatible Server** (defaults to `localhost:18765`, keeps your MiMo API key intact, forwards target language for single-word routing) |
 | 🍎 **[Bob](https://bobtranslate.com) ([`bob-mimo-tts`](https://github.com/strange2000/bob-mimo-tts) v0.1.6+)** | MiMo (Cloud / Local switcher + `X-Koe-Lang` forwarding) | Switch **Provider** to **Local Compatible Server** (forwards Bob's target language for 100% accurate single-word routing) |
 | 💬 **Cherry Studio / SillyTavern / Open WebUI / LobeChat / Home Assistant** | OpenAI TTS | Choose OpenAI TTS → Base URL `http://127.0.0.1:18765/v1`, Model `tts-1` or `koe-auto`, API Key `local` |
 
@@ -251,7 +251,7 @@ koe-tts-panel --data-dir ./my-tts-data serve --headless --port 18765
 * [x] **v0.1.0–v0.1.16**: `mili-tts` (ZH/EN + 126 KB voice auto-scan + runtime dicts) + `chibi-tts` (lazy JA + accent dict), OpenAI & MiMo dual APIs, WinUI 3 Mica / macOS HIG / Web UIs, tray/menu bar, four-platform cloud releases & local security hardening
 * [x] **v0.2.0–v0.2.7**: Pure-Rust MP3 & Ogg Opus export, built-in offline MCP server (`koe-tts-panel mcp`), cross-platform silent auto-start at login, macOS Light/Dark native vibrancy & dynamic Dock icon restoration, pure-Rust `.srt` subtitle batch dubbing (aligned timeline / per-cue ZIP)
 * [x] **v0.3.3–v0.3.6**: Opt-in **Piper FP32 VITS Multilingual Engine** (11 curated MIT voices across KO/FR/ES/PT incl. dual-speaker `UPMC` & `Sharvard`, pure-Rust MIT `piper-plus-g2p` with zero GPL, on-demand dynamic ONNX Runtime with auto-cleanup on uninstall), per-language grouped Model Management & Voice Studio selector, dynamic sample chips, dual-layer language routing (`X-Koe-Lang` + pure-Rust Latin detector), and the "🌸 Japanglish" easter egg toggle
-* [ ] **Next Up**: Forward `X-Koe-Lang` in Windows `pot-mimo-tts`, dual-boot shared-drive verification, hot-discovery for user-supplied Piper `.onnx` voices, and future lightweight HD engine evaluation
+* [ ] **Next Up**: Dual-boot shared-drive verification, hot-discovery for user-supplied Piper `.onnx` voices, and future lightweight HD engine evaluation
 
 ---
 

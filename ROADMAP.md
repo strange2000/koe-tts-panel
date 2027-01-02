@@ -32,7 +32,7 @@
 
 ### 0. Dual-Boot & Windows Companion Follow-Ups (When Back on Windows)
 - [ ] Run `koe-tts-panel-windows-x64.zip` and `koe-tts-panel-macos-*.zip` on a shared dual-boot folder; verify both OSes reuse `models/`, `dicts/`, and `config.toml` seamlessly.
-- [ ] Update Windows companion plugin `pot-mimo-tts` (`v0.1.5`) to forward Pot's target language via `X-Koe-Lang` / `language` (matching `bob-mimo-tts v0.1.6`; `koe-tts-panel` CORS already allows `x-koe-lang`).
+- [x] Update Windows companion plugin `pot-mimo-tts` (`v0.1.5`) to forward Pot's target language via `X-Koe-Lang` / `language` (matching `bob-mimo-tts v0.1.6`; `koe-tts-panel` CORS already allows `x-koe-lang`).
 - [x] Verify macOS menu-bar monochrome template icon, Apple HIG Sidebar Vibrancy (Light & Dark, `v0.2.4`), dynamic Dock icon (`v0.2.5`), Dock reopen (`v0.2.7`), and `bob-mimo-tts v0.1.5`–`v0.1.6` offline read-aloud.
 - [x] Capture macOS native screenshots (`assets/screenshot-macos-{studio,settings}-{light,dark}.jpg`) and add them to `README.md` & `README.en.md`.
 
