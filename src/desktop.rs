@@ -225,6 +225,14 @@ pub fn run_desktop_shell(
                     win.set_minimized(false);
                     win.set_visible(true);
                     win.set_focus();
+                } else {
+                    let app_theme = config_arc.blocking_read().app_icon_theme.clone();
+                    active_panel =
+                        open_or_fallback(target, &panel_url, &browser_url, &app_theme);
+                    if let Some((ref win, _)) = active_panel {
+                        set_macos_dock_visible(target, true);
+                        win.set_focus();
+                    }
                 }
             }
             Event::UserEvent(UserEvent::QuitApp) => {

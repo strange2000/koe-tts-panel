@@ -1674,7 +1674,7 @@ dependencies = [
 
 [[package]]
 name = "koe-tts-panel"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "arboard",
  "axum",
