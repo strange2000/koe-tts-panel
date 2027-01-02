@@ -36,7 +36,7 @@
 |---|---|
 | 形态 | 纯 Rust 单文件便携应用（Windows `.exe` ~11 MB / macOS `.app` / Linux 无头二进制） |
 | 内置引擎 | **`mili-tts` v0.3**（中文 + 英文，5.1 MB 底座 + 126 KB/音色）+ **`chibi-tts`**（日语，按需懒加载） |
-| 桌面界面 | Windows **WinUI 3 + 原生 Mica 材质** 侧栏与任务栏托盘（Win10 自动优雅降级，无黑框）；macOS **Apple HIG + 原生毛玻璃（Vibrancy）** 侧栏与顶部菜单栏（无 Dock 图标）；浏览器访问提供**简洁现代通用 Web 界面** |
+| 桌面界面 | Windows **WinUI 3 + 原生 Mica 材质** 侧栏与任务栏托盘（Win10 自动优雅降级，无黑框）；macOS **Apple HIG + 原生毛玻璃（Vibrancy）** 侧栏与顶部菜单栏（开窗动态显示 Dock 图标，关窗退回菜单栏自动隐藏）；浏览器访问提供**简洁现代通用 Web 界面** |
 | 后台占用 | 关窗即销毁 WebView，静默常驻约 **80 MB 内存、0% CPU**；纯 CPU 合成 **17–30× 实时**（24 kHz 单声道） |
 | 兼容协议 | **OpenAI TTS**（`/v1/audio/speech`，支持 `wav`/`mp3`/`pcm`）+ **MiMo TTS**（`/v1/chat/completions`，非流式 WAV/MP3 + `stream: true` 逐句 SSE PCM）+ **MCP Server**（`koe-tts-panel mcp` stdio） |
 | 开源协议 | Apache-2.0（代码与默认模型均可商用） |
@@ -53,7 +53,7 @@
 
 ## ✨ 核心特性
 
-* 🖥️ **三端原生质感，零 Electron 臃肿**：基于 Rust 原生 `tao + tray-icon + wry`，复用系统自带 WebView2 / WKWebView，无黑框、无 Dock 占用，关窗即释放窗口内存；Windows 精简系统若缺 WebView2，**自动优雅降级至默认浏览器**，永不闪退。
+* 🖥️ **三端原生质感，零 Electron 臃肿**：基于 Rust 原生 `tao + tray-icon + wry`，复用系统自带 WebView2 / WKWebView，无黑框、关窗即释放窗口内存并自动隐藏 macOS Dock 图标；Windows 精简系统若缺 WebView2，**自动优雅降级至默认浏览器**，永不闪退。
 * 🌐 **全配置图形化**：配音试听与 WAV 导出、模型一键下载与 SHA-256 校验（支持 `hf-mirror.com` 国内镜像）、中/英/日三语自定义发音词典（原子校验热生效）、音色映射与端口设置，全部在面板内点点鼠标完成。
 * 🔀 **智能语种路由 & 断连秒停**：自动识别日文假名走 `chibi-tts`，中文/英文/中英混排走 `mili-tts`；流式播报时如果客户端按下 `Esc` 打断，服务端立刻取消后续句子合成，不浪费 CPU。
 * 🧩 **126 KB 音色自动发现**：往 `models/mili/` 里放入新的 `.film.gguf` 音色文件，在面板或托盘点一下「重新加载」即可直接上线，无需重编译。
@@ -72,13 +72,21 @@
 | :---: | :---: |
 | ![Windows 配音台界面](assets/screenshot-windows-studio.png) | ![Windows 设置与图标选择界面](assets/screenshot-windows-settings.jpg) |
 
+### 🍎 macOS 原生桌面端（Apple HIG + 原生毛玻璃侧栏 · 浅色 / 深色自适应）
+
+| 浅色模式 · 配音台（WAV / MP3 导出） | 浅色模式 · 设置与自适应图标选择 |
+| :---: | :---: |
+| ![macOS 浅色模式配音台](assets/screenshot-macos-studio-light.jpg) | ![macOS 浅色模式设置](assets/screenshot-macos-settings-light.jpg) |
+
+| 深色模式 · 配音台（原生深色毛玻璃） | 深色模式 · 设置与开机自启 |
+| :---: | :---: |
+| ![macOS 深色模式配音台](assets/screenshot-macos-studio-dark.jpg) | ![macOS 深色模式设置](assets/screenshot-macos-settings-dark.jpg) |
+
 ### 🌐 通用 Web 控制面板（浏览器 / Linux 无头模式）
 
 | Web 配音台 | Web 设置与图标选择 |
 | :---: | :---: |
 | ![Web 配音台界面](assets/screenshot-studio.png) | ![Web 设置与图标选择界面](assets/screenshot-settings.png) |
-
-> 🍎 macOS 原生桌面端采用 Apple HIG + 原生侧栏毛玻璃（Vibrancy）与顶部菜单栏交互，实机截图将在 macOS 验收后补充。
 
 ---
 

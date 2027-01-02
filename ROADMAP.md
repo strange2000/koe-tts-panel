@@ -25,9 +25,9 @@
 
 ### 0. macOS On-Device Verification (When on macOS)
 - [ ] Run `koe-tts-panel-macos-x64-intel.zip` (or `arm64`) on a shared dual-boot folder alongside Windows `.exe`; verify it reuses existing `models/`, `dicts/`, and `config.toml`.
-- [ ] Verify menu-bar monochrome template icon (auto light/dark), Apple HIG Sidebar Vibrancy frosted glass, silent login auto-start (`~/Library/LaunchAgents`), and fail-closed in-place `.app` self-update.
-- [ ] Upgrade Bob plugin `bob-mimo-tts` to `v0.1.4` and verify local offline read-aloud.
-- [ ] Capture 1–2 clean macOS native window screenshots (`assets/screenshot-macos-studio.png`, `assets/screenshot-macos-settings.png`) and add them to `README.md` and `README.en.md` alongside the Windows 11 Mica and Web screenshots.
+- [x] Verify menu-bar monochrome template icon (auto light/dark), Apple HIG Sidebar Vibrancy frosted glass (Light & Dark, fixed in `v0.2.4`), dynamic Dock icon (`v0.2.5`), and fail-closed in-place `.app` self-update.
+- [x] Upgrade Bob plugin `bob-mimo-tts` to `v0.1.5` (MP3 playback fix) and verify local offline read-aloud.
+- [x] Capture clean macOS native window screenshots (`assets/screenshot-macos-{studio,settings}-{light,dark}.jpg`) and add them to `README.md` and `README.en.md` alongside the Windows 11 Mica and Web screenshots.
 
 ---
 

@@ -36,7 +36,7 @@ Double-click and start speaking — no terminal setup, no GPU, no cloud APIs. Us
 |---|---|
 | Form Factor | Pure-Rust portable binary (Windows `.exe` ~11 MB / macOS `.app` / Linux headless binary) |
 | Bundled Engines | **`mili-tts` v0.3** (Mandarin + English, 5.1 MB trunk + 126 KB/voice) + **`chibi-tts`** (Japanese, lazy-loaded on demand) |
-| UI Surfaces | **WinUI 3 + native Windows 11 Mica** sidebar & system tray (clean opaque fallback on Win10, no console); **Apple HIG + native Sidebar Vibrancy** frosted glass & menu bar (`LSUIElement`, no Dock icon) on macOS; clean universal **Web UI** in any browser |
+| UI Surfaces | **WinUI 3 + native Windows 11 Mica** sidebar & system tray (clean opaque fallback on Win10, no console); **Apple HIG + native Sidebar Vibrancy** frosted glass & menu bar on macOS (dynamic Dock icon while panel is open, auto-hides when closed to menu bar); clean universal **Web UI** in any browser |
 | Footprint | Destroys WebView when closed to tray (~**80 MB idle RAM**, **0% CPU**); **17–30× real-time** on 1 CPU core (24 kHz mono) |
 | Protocols | **OpenAI TTS** (`POST /v1/audio/speech`, `wav`/`mp3`/`pcm`) + **MiMo TTS** (`POST /v1/chat/completions`, WAV/MP3 + `stream: true` SSE PCM) + **MCP Server** (`koe-tts-panel mcp` stdio) |
 | License | Apache-2.0 (code & default models commercially usable) |
@@ -53,7 +53,7 @@ Double-click and start speaking — no terminal setup, no GPU, no cloud APIs. Us
 
 ## ✨ Features
 
-* 🖥️ **Native Desktop Feel, Zero Electron Bloat**: Powered by `tao + tray-icon + wry`, reusing system WebView2 / WKWebView with no console window and no Dock clutter. Closing the window immediately frees WebView memory; if WebView2 is missing on stripped Windows editions, it **gracefully falls back to your default browser**.
+* 🖥️ **Native Desktop Feel, Zero Electron Bloat**: Powered by `tao + tray-icon + wry`, reusing system WebView2 / WKWebView with no console window. Closing the window immediately frees WebView memory (and auto-hides the macOS Dock icon); if WebView2 is missing on stripped Windows editions, it **gracefully falls back to your default browser**.
 * 🌐 **100% Graphical Configuration**: Audition & export `.wav`, one-click SHA-256 verified model downloads (with Hugging Face / mirror selector), live-reloading ZH/EN/JA pronunciation dictionaries, voice alias mapping, and port settings — all inside the panel.
 * 🔀 **Smart Language Routing & Disconnect Cancellation**: Automatically routes Japanese Kana to `chibi-tts` and Chinese/English/mixed text to `mili-tts`. Dropping an SSE stream (e.g., pressing `Esc` in DSH) immediately cancels remaining synthesis.
 * 🧩 **Auto-Discovered 126 KB Voice Adapters**: Drop any new `*.film.gguf` voice file into `models/mili/` and hit Reload — no rebuild required.
@@ -72,13 +72,21 @@ Double-click and start speaking — no terminal setup, no GPU, no cloud APIs. Us
 | :---: | :---: |
 | ![Windows Voice Studio](assets/screenshot-windows-studio.png) | ![Windows Settings & Icon Picker](assets/screenshot-windows-settings.jpg) |
 
+### 🍎 macOS Native Desktop (Apple HIG + Sidebar Vibrancy · Light & Dark Mode)
+
+| Light Mode · Voice Studio (WAV / MP3 Export) | Light Mode · Settings & Adaptive Icon Picker |
+| :---: | :---: |
+| ![macOS Light Mode Voice Studio](assets/screenshot-macos-studio-light.jpg) | ![macOS Light Mode Settings](assets/screenshot-macos-settings-light.jpg) |
+
+| Dark Mode · Voice Studio (Native Dark Vibrancy) | Dark Mode · Settings & Auto-Start |
+| :---: | :---: |
+| ![macOS Dark Mode Voice Studio](assets/screenshot-macos-studio-dark.jpg) | ![macOS Dark Mode Settings](assets/screenshot-macos-settings-dark.jpg) |
+
 ### 🌐 Universal Web Panel (Browser / Linux Headless)
 
 | Web Voice Studio | Web Settings & Icon Picker |
 | :---: | :---: |
 | ![Web Voice Studio](assets/screenshot-studio.png) | ![Web Settings & Icon Picker](assets/screenshot-settings.png) |
-
-> 🍎 macOS uses Apple HIG + native Sidebar Vibrancy frosted glass and menu-bar controls; native macOS screenshots will be added after on-device verification.
 
 ---
 
