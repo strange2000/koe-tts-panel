@@ -1050,7 +1050,7 @@
         </div>
 
         <div class="card">
-          <div class="chip-row">
+          <div class="chip-row" id="studio-samples">
             <button class="chip" onclick="fillSample('zh')">中文示例</button>
             <button class="chip" onclick="fillSample('cs')">中英混排</button>
             <button class="chip" onclick="fillSample('en')">English</button>
@@ -1542,11 +1542,22 @@
   };
 
   const SAMPLES = {
-    zh: "今天是新的一天，离线语音合成就在你的电脑上安静运行，一行人去中国银行办业务。",
-    cs: "这个 local audio pipeline 的 latency 非常低，不仅支持纯 CPU 离线推理，还能瞬间热切换多个 voice。",
-    en: "Have you ever noticed how quiet and fast local speech synthesis feels when everything runs right on your own device?",
-    ja: "こんにちは！今日はとてもいい天気ですね。ローカルで動く軽量な音声合成をテストしています。"
+    zh: { text: "今天是新的一天，离线语音合成就在你的电脑上安静运行，一行人去中国银行办业务。", voice: null },
+    cs: { text: "这个 local audio pipeline 的 latency 非常低，不仅支持纯 CPU 离线推理，还能瞬间热切换多个 voice。", voice: null },
+    en: { text: "Have you ever noticed how quiet and fast local speech synthesis feels when everything runs right on your own device?", voice: null },
+    ja: { text: "こんにちは！今日はとてもいい天気ですね。ローカルで動く軽量な音声合成をテストしています。", voice: null },
+    ko: { text: "안녕하세요! 오늘 날씨가 정말 좋네요. 로컬에서 빠르게 동작하는 오프라인 음성 합성을 테스트하고 있습니다.", voice: "piper_ko" },
+    fr: { text: "Bonjour ! Il fait très beau aujourd'hui. Nous testons la synthèse vocale hors ligne directement sur votre ordinateur.", voice: "piper_fr" },
+    es: { text: "¡Hola! Hace un día estupendo. Estamos probando la síntesis de voz sin conexión directamente en tu ordenador.", voice: "piper_es" },
+    pt: { text: "Olá! Hoje o dia está ótimo. Estamos testando a síntese de voz offline diretamente no seu computador.", voice: "piper_pt" }
   };
+
+  const EXTRA_SAMPLE_CHIPS = [
+    { key: "ko", voice: "piper_ko", label: "한국어 샘플" },
+    { key: "fr", voice: "piper_fr", label: "Français" },
+    { key: "es", voice: "piper_es", label: "Español" },
+    { key: "pt", voice: "piper_pt", label: "Português" }
+  ];
 
   function toast(msg, isError = false) {
     const el = document.getElementById("toast");
@@ -1639,8 +1650,36 @@
   });
 
   window.fillSample = function(key) {
-    document.getElementById("studio-text").value = SAMPLES[key] || "";
+    const item = SAMPLES[key];
+    if (!item) return;
+    document.getElementById("studio-text").value = item.text;
+    const sel = document.getElementById("studio-voice");
+    if (item.voice && [...sel.options].some(o => o.value === item.voice)) {
+      sel.value = item.voice;
+    } else if (!item.voice && sel.value && sel.value.startsWith("piper_")) {
+      sel.value = "auto";
+    }
   };
+
+  function renderStudioSampleChips(voices) {
+    const row = document.getElementById("studio-samples");
+    if (!row) return;
+    const installedIds = new Set((voices || []).map(v => v.id));
+    const chips = [
+      { key: "zh", label: "中文示例" },
+      { key: "cs", label: "中英混排" },
+      { key: "en", label: "English" },
+      { key: "ja", label: "日本語サンプル" }
+    ];
+    EXTRA_SAMPLE_CHIPS.forEach(c => {
+      if (installedIds.has(c.voice)) {
+        chips.push({ key: c.key, label: c.label });
+      }
+    });
+    row.innerHTML = chips
+      .map(c => `<button class="chip" onclick="fillSample('${c.key}')">${c.label}</button>`)
+      .join("");
+  }
 
   async function refreshHealthAndVoices() {
     try {
@@ -1674,6 +1713,7 @@
         sel.appendChild(opt);
       });
       if ([...sel.options].some(o => o.value === prev)) sel.value = prev;
+      renderStudioSampleChips(vData.voices || []);
 
       if (health.download && health.download.active) {
         startDownloadPolling();
