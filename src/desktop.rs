@@ -50,13 +50,6 @@ pub fn run_desktop_shell(
     #[allow(unused_mut)]
     let mut event_loop = EventLoopBuilder::<UserEvent>::with_user_event().build();
 
-    // Hide Dock icon on macOS so Koe TTS Panel lives cleanly in the top menu bar.
-    #[cfg(target_os = "macos")]
-    {
-        use tao::platform::macos::{ActivationPolicy, EventLoopExtMacOS};
-        event_loop.set_activation_policy(ActivationPolicy::Accessory);
-    }
-
     #[cfg(target_os = "windows")]
     {
         let proxy_tray = event_loop.create_proxy();
@@ -197,6 +190,18 @@ pub fn run_desktop_shell(
         }
     }
 
+    // Dynamic Dock presence on macOS: show Dock icon while the control panel is open,
+    // and hide it (Accessory) when running silently in the top menu bar.
+    #[cfg(target_os = "macos")]
+    {
+        use tao::platform::macos::{ActivationPolicy, EventLoopExtMacOS};
+        event_loop.set_activation_policy(if active_panel.is_some() {
+            ActivationPolicy::Regular
+        } else {
+            ActivationPolicy::Accessory
+        });
+    }
+
     let engines = Arc::clone(&state.engines);
     let paths = state.paths.clone();
     let config_arc = Arc::clone(&state.config);
@@ -211,6 +216,16 @@ pub fn run_desktop_shell(
             } => {
                 // Drop both WebView and Window so OS WebView memory is returned immediately.
                 active_panel = None;
+                #[cfg(target_os = "macos")]
+                set_macos_dock_visible(target, false);
+            }
+            #[cfg(target_os = "macos")]
+            Event::Reopen { .. } => {
+                if let Some((ref win, _)) = active_panel {
+                    win.set_minimized(false);
+                    win.set_visible(true);
+                    win.set_focus();
+                }
             }
             Event::UserEvent(UserEvent::QuitApp) => {
                 active_panel = None;
@@ -258,6 +273,7 @@ pub fn run_desktop_shell(
             Event::UserEvent(UserEvent::MenuAction(id)) => match id.as_str() {
                 ID_OPEN_GUI => {
                     if let Some((ref win, _)) = active_panel {
+                        win.set_minimized(false);
                         win.set_visible(true);
                         win.set_focus();
                     } else {
@@ -276,6 +292,10 @@ pub fn run_desktop_shell(
                         {
                             active_panel =
                                 open_or_fallback(target, &panel_url, &browser_url, &app_theme);
+                            if let Some((ref win, _)) = active_panel {
+                                set_macos_dock_visible(target, true);
+                                win.set_focus();
+                            }
                         }
                     }
                 }
@@ -300,6 +320,7 @@ pub fn run_desktop_shell(
                 }
                 ID_CHECK_UPDATE => {
                     if let Some((ref win, ref wv)) = active_panel {
+                        win.set_minimized(false);
                         win.set_visible(true);
                         win.set_focus();
                         let _ = wv.evaluate_script(
@@ -327,6 +348,10 @@ pub fn run_desktop_shell(
                                 &update_browser_url,
                                 &app_theme,
                             );
+                            if let Some((ref win, _)) = active_panel {
+                                set_macos_dock_visible(target, true);
+                                win.set_focus();
+                            }
                         }
                     }
                 }
@@ -525,6 +550,19 @@ fn build_panel_window(
     }
 
     wb.build(target).map_err(|e| e.to_string())
+}
+
+#[cfg(target_os = "macos")]
+fn set_macos_dock_visible(
+    target: &tao::event_loop::EventLoopWindowTarget<UserEvent>,
+    visible: bool,
+) {
+    use tao::platform::macos::{ActivationPolicy, EventLoopWindowTargetExtMacOS};
+    target.set_activation_policy_at_runtime(if visible {
+        ActivationPolicy::Regular
+    } else {
+        ActivationPolicy::Accessory
+    });
 }
 
 fn copy_to_clipboard(text: &str) {
