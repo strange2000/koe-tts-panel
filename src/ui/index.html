@@ -647,10 +647,13 @@
     gap: 5px;
     font-size: 11.5px;
     font-weight: 500;
-    padding: 2px 8px;
+    line-height: 1.4;
+    padding: 2px 9px;
     border-radius: 99px;
     background: var(--surface-2);
     color: var(--text-2);
+    white-space: nowrap;
+    flex-shrink: 0;
   }
   .badge.ok { background: var(--success-soft); color: var(--success); }
   .badge.warn { background: var(--warn-soft); color: var(--warn); }
@@ -2020,11 +2023,12 @@
       }).join("");
       card.innerHTML = `
         <div class="card-title">
-          <span style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">${lm.title} <span class="badge">多语种扩展 · MIT</span></span>
+          <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${lm.title}</span>
           <span class="badge ${readyCount > 0 ? "ok" : "warn"}">${readyCount > 0 ? `已装 ${readyCount}/${items.length}` : "未安装"}</span>
         </div>
-        <div class="row-hint" style="margin-bottom:8px;font-size:12px;">
-          ONNX 运行时：${rtReady ? "已就绪（删光全部扩展时自动清理）" : "未安装（首次下载任一音色时自动拉取）"}
+        <div class="row-hint" style="margin-bottom:8px;font-size:12px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+          <span class="badge">多语种扩展 · MIT</span>
+          <span>ONNX 运行时：${rtReady ? "已就绪（删光全部扩展时自动清理）" : "未安装（首次下载任一音色时自动拉取）"}</span>
         </div>
         <div>${rowsHtml}</div>
       `;
