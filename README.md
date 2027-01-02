@@ -13,7 +13,7 @@
 
 <p align="center">
   <a href="LICENSE"><img alt="License Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-3fb950?style=flat-square"></a>
-  <a href="https://github.com/strange2000/koe-tts-panel/releases"><img alt="Version 0.3.0" src="https://img.shields.io/badge/version-0.3.0-d29922?style=flat-square"></a>
+  <a href="https://github.com/strange2000/koe-tts-panel/releases"><img alt="Version 0.3.1" src="https://img.shields.io/badge/version-0.3.1-d29922?style=flat-square"></a>
   <img alt="Pure Rust" src="https://img.shields.io/badge/pure-Rust-f97316?style=flat-square">
   <img alt="Languages ZH EN JA" src="https://img.shields.io/badge/languages-ZH%20%C2%B7%20EN%20%C2%B7%20JA-2f81f7?style=flat-square">
   <img alt="API OpenAI + MiMo" src="https://img.shields.io/badge/API-OpenAI%20%2B%20MiMo-8b5cf6?style=flat-square">
@@ -35,7 +35,7 @@
 | 项目 | 说明 |
 |---|---|
 | 形态 | 纯 Rust 单文件便携应用（Windows `.exe` ~11 MB / macOS `.app` / Linux 无头二进制） |
-| 内置引擎 | 默认轻量核心 **`mili-tts` v0.3**（中/英，5.1 MB + 126 KB/音色）+ **`chibi-tts`**（日语，懒加载）；支持可选按需下载高清 ONNX 引擎 **`Kokoro-82M v1.1-zh`**（动态加载 ONNX Runtime，零本体膨胀） |
+| 内置引擎 | **`mili-tts` v0.3**（中文 + 英文，5.1 MB 底座 + 126 KB/音色）+ **`chibi-tts`**（日语，按需懒加载） |
 | 桌面界面 | Windows **WinUI 3 + 原生 Mica 材质** 侧栏与任务栏托盘（Win10 自动优雅降级，无黑框）；macOS **Apple HIG + 原生毛玻璃（Vibrancy）** 侧栏与顶部菜单栏（开窗动态显示 Dock 图标，关窗退回菜单栏自动隐藏）；浏览器访问提供**简洁现代通用 Web 界面** |
 | 后台占用 | 关窗即销毁 WebView，静默常驻约 **80 MB 内存、0% CPU**；纯 CPU 合成 **17–30× 实时**（24 kHz 单声道） |
 | 兼容协议 | **OpenAI TTS**（`/v1/audio/speech`，支持 `wav`/`mp3`/`opus`/`pcm`）+ **MiMo TTS**（`/v1/chat/completions`，非流式 WAV/MP3/Opus + `stream: true` 逐句 SSE PCM）+ **MCP Server**（`koe-tts-panel mcp` stdio） |

@@ -13,7 +13,7 @@
 
 <p align="center">
   <a href="LICENSE"><img alt="License Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-3fb950?style=flat-square"></a>
-  <a href="https://github.com/strange2000/koe-tts-panel/releases"><img alt="Version 0.3.0" src="https://img.shields.io/badge/version-0.3.0-d29922?style=flat-square"></a>
+  <a href="https://github.com/strange2000/koe-tts-panel/releases"><img alt="Version 0.3.1" src="https://img.shields.io/badge/version-0.3.1-d29922?style=flat-square"></a>
   <img alt="Pure Rust" src="https://img.shields.io/badge/pure-Rust-f97316?style=flat-square">
   <img alt="Languages ZH EN JA" src="https://img.shields.io/badge/languages-ZH%20%C2%B7%20EN%20%C2%B7%20JA-2f81f7?style=flat-square">
   <img alt="API OpenAI + MiMo" src="https://img.shields.io/badge/API-OpenAI%20%2B%20MiMo-8b5cf6?style=flat-square">
@@ -35,7 +35,7 @@ Double-click and start speaking — no terminal setup, no GPU, no cloud APIs. Us
 | Item | Details |
 |---|---|
 | Form Factor | Pure-Rust portable binary (Windows `.exe` ~11 MB / macOS `.app` / Linux headless binary) |
-| Bundled Engines | Lightweight pure-Rust core **`mili-tts` v0.3** (ZH/EN, 5.1 MB + 126 KB/voice) + **`chibi-tts`** (JA, lazy-loaded); optional on-demand HD ONNX engine **`Kokoro-82M v1.1-zh`** via dynamic ONNX Runtime loading (zero binary bloat) |
+| Bundled Engines | **`mili-tts` v0.3** (Mandarin + English, 5.1 MB trunk + 126 KB/voice) + **`chibi-tts`** (Japanese, lazy-loaded on demand) |
 | UI Surfaces | **WinUI 3 + native Windows 11 Mica** sidebar & system tray (clean opaque fallback on Win10, no console); **Apple HIG + native Sidebar Vibrancy** frosted glass & menu bar on macOS (dynamic Dock icon while panel is open, auto-hides when closed to menu bar); clean universal **Web UI** in any browser |
 | Footprint | Destroys WebView when closed to tray (~**80 MB idle RAM**, **0% CPU**); **17–30× real-time** on 1 CPU core (24 kHz mono) |
 | Protocols | **OpenAI TTS** (`POST /v1/audio/speech`, `wav`/`mp3`/`opus`/`pcm`) + **MiMo TTS** (`POST /v1/chat/completions`, WAV/MP3/Opus + `stream: true` SSE PCM) + **MCP Server** (`koe-tts-panel mcp` stdio) |

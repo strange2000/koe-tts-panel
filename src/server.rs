@@ -453,7 +453,6 @@ async fn health(State(state): State<AppState>) -> impl IntoResponse {
         "engines": {
             "mili_loaded": state.engines.is_mili_loaded(),
             "chibi_loaded": state.engines.is_chibi_loaded(),
-            "kokoro_loaded": state.engines.is_kokoro_loaded(),
         },
         "models": models,
         "download": download,
@@ -461,7 +460,7 @@ async fn health(State(state): State<AppState>) -> impl IntoResponse {
 }
 
 async fn list_models() -> impl IntoResponse {
-    let ids = ["koe-auto", "mili-tts-zh-en", "chibi-tts-ja", "kokoro-82m-zh-en", "mimo-v2.5-tts", "tts-1"];
+    let ids = ["koe-auto", "mili-tts-zh-en", "chibi-tts-ja", "mimo-v2.5-tts", "tts-1"];
     let data: Vec<_> = ids
         .iter()
         .map(|id| {
@@ -1324,7 +1323,6 @@ const fn route_name(target: RouteTarget) -> &'static str {
     match target {
         RouteTarget::Mili => "mili",
         RouteTarget::Chibi => "chibi",
-        RouteTarget::Kokoro => "kokoro",
     }
 }
 
