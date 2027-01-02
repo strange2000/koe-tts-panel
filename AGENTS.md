@@ -36,8 +36,9 @@ Do **not** regress any of the following invariants:
 4. **Strict Icon Rules**:
    - Monochrome adaptive icon (`mono`) is **strictly limited to Windows system tray and macOS menu bar** and is **strictly locked to OS dark/light theme** (never offer manual white/black override for monochrome).
    - App, Window, Dock, and Web favicon icons are **always color** (`auto` / `light` / `dark`), never monochrome.
-5. **Windows 11 Mica Sidebar**:
-   - Never add `tao`'s `.with_transparent(true)` on Windows (it calls legacy `DwmEnableBlurBehindWindow` and causes a pure-white sidebar). Keep `try_enable_win11_mica` (`window-vibrancy` + `DwmExtendFrameIntoClientArea(-1)` + WebView2 `set_background_color(Some((0, 0, 0, 0)))`).
+5. **Windows 11 Mica & macOS Sidebar Vibrancy**:
+   - **Windows**: Never add `tao`'s `.with_transparent(true)` on Windows (it calls legacy `DwmEnableBlurBehindWindow` and causes a pure-white sidebar). Keep `try_enable_win11_mica` (`window-vibrancy` + `DwmExtendFrameIntoClientArea(-1)` + WebView2 `set_background_color(Some((0, 0, 0, 0)))`).
+   - **macOS**: Always keep `wry = { ..., features = ["transparent"] }` in `Cargo.toml` (without it `WKWebView` skips `drawsBackground = NO` and paints a solid white sidebar in both Light and Dark mode), always call `window_vibrancy::apply_vibrancy` **after** `wry::WebViewBuilder::build(&win)` (because `wry` replaces `ns_window.contentView`), and leave `NSWindow` theme unset (`None`) so AppKit automatically syncs `NSVisualEffectView` and `WKWebView` appearance with macOS Light/Dark mode.
 6. **Dual-Boot Shared-Drive Compatibility**:
    - macOS `.app` must resolve its portable root to the `.app` bundle's **parent directory** so Windows `.exe` and macOS `.app` share one `models/`, `dicts/`, and `config.toml`.
    - `AppConfig` must keep `#[serde(flatten)] pub extra: BTreeMap<String, toml::Value>` and serialize through `toml::Value` so older/newer versions sharing a drive never strip unknown keys or hit `ValueAfterTable`.

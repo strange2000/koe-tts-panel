@@ -6,7 +6,9 @@ use std::time::Duration;
 use tao::dpi::LogicalSize;
 use tao::event::{Event, WindowEvent};
 use tao::event_loop::{ControlFlow, EventLoopBuilder};
-use tao::window::{Theme, Window, WindowBuilder};
+#[cfg(target_os = "windows")]
+use tao::window::Theme;
+use tao::window::{Window, WindowBuilder};
 use tray_icon::menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu};
 use tray_icon::TrayIconBuilder;
 #[cfg(target_os = "windows")]
@@ -227,9 +229,9 @@ pub fn run_desktop_shell(
                     let _ = is_template;
                 }
                 if let Some((ref win, _)) = active_panel {
-                    win.set_theme(Some(if app_dark { Theme::Dark } else { Theme::Light }));
                     #[cfg(target_os = "windows")]
                     {
+                        win.set_theme(Some(if app_dark { Theme::Dark } else { Theme::Light }));
                         let _ = window_vibrancy::apply_mica(win, Some(app_dark));
                     }
                     if let Ok(win_icon) = build_window_icon(&cfg.app_icon_theme, app_dark) {
@@ -456,26 +458,28 @@ fn open_or_fallback(
         }
     };
 
-    // Apply genuine macOS NSVisualEffectMaterial::Sidebar frosted glass vibrancy.
-    let has_vibrancy = window_vibrancy::apply_vibrancy(
-        &win,
-        window_vibrancy::NSVisualEffectMaterial::Sidebar,
-        Some(window_vibrancy::NSVisualEffectState::FollowsWindowActiveState),
-        None,
-    )
-    .is_ok();
-    let target_url = if has_vibrancy {
-        append_material_query(panel_url, "vibrancy")
-    } else {
-        panel_url.to_string()
-    };
+    // Build the transparent WKWebView FIRST (`wry`'s `transparent` feature sets
+    // `drawsBackground = NO`), and apply `NSVisualEffectMaterial::Sidebar` AFTER `.build(&win)`.
+    // `wry::WebViewBuilder::build(&win)` calls `ns_window.setContentView(parent_view)`, which
+    // would discard any `NSVisualEffectView` attached to `tao`'s initial `contentView` beforehand.
+    let target_url = append_material_query(panel_url, "vibrancy");
 
     match wry::WebViewBuilder::new()
-        .with_transparent(has_vibrancy)
+        .with_transparent(true)
         .with_url(&target_url)
         .build(&win)
     {
         Ok(wv) => {
+            if window_vibrancy::apply_vibrancy(
+                &win,
+                window_vibrancy::NSVisualEffectMaterial::Sidebar,
+                Some(window_vibrancy::NSVisualEffectState::FollowsWindowActiveState),
+                None,
+            )
+            .is_err()
+            {
+                let _ = wv.load_url(panel_url);
+            }
             win.set_focus();
             Some((win, wv))
         }
@@ -498,9 +502,13 @@ fn build_panel_window(
     #[allow(unused_mut)]
     let mut wb = WindowBuilder::new()
         .with_title("Koe TTS Panel")
-        .with_theme(Some(if app_dark { Theme::Dark } else { Theme::Light }))
         .with_inner_size(LogicalSize::new(980.0, 680.0))
         .with_min_inner_size(LogicalSize::new(760.0, 520.0));
+
+    #[cfg(target_os = "windows")]
+    {
+        wb = wb.with_theme(Some(if app_dark { Theme::Dark } else { Theme::Light }));
+    }
 
     if let Ok(icon) = build_window_icon(app_icon_theme, app_dark) {
         wb = wb.with_window_icon(Some(icon));

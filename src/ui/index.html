@@ -9,6 +9,7 @@
 <style>
   /* ================= Base Tokens (Universal Web UI) ================= */
   :root {
+    color-scheme: light dark;
     --font: -apple-system, BlinkMacSystemFont, "Inter", "PingFang SC", "Microsoft YaHei UI", sans-serif;
     --mono: ui-monospace, SFMono-Regular, "Cascadia Code", Menlo, Consolas, monospace;
     --bg: #f6f7f9;
@@ -63,7 +64,11 @@
       --focus-ring: 0 0 0 3px rgba(99, 102, 241, 0.30);
     }
   }
+  :root[data-theme="light"] {
+    color-scheme: light;
+  }
   :root[data-theme="dark"] {
+    color-scheme: dark;
     --bg: #0e1015;
     --sidebar-bg: #151821;
     --surface: #171a23;
@@ -176,12 +181,20 @@
   /* ================= Native OS Sidebar Materials ================= */
   /* macOS NSVisualEffectMaterial::Sidebar frosted glass (?ui=macos&material=vibrancy) */
   html[data-platform="macos"][data-material="vibrancy"],
-  html[data-platform="macos"][data-material="vibrancy"] body {
+  html[data-platform="macos"][data-material="vibrancy"] body,
+  html[data-platform="macos"][data-material="vibrancy"] .app-shell {
     background: transparent !important;
   }
   html[data-platform="macos"][data-material="vibrancy"] .sidebar {
     background: transparent !important;
     border-right: 1px solid rgba(0, 0, 0, 0.09);
+  }
+  html[data-platform="macos"][data-material="vibrancy"] .side-update-btn {
+    background: rgba(0, 0, 0, 0.055);
+    border-color: rgba(0, 0, 0, 0.10);
+  }
+  html[data-platform="macos"][data-material="vibrancy"] .side-update-btn:hover {
+    background: rgba(0, 0, 0, 0.09);
   }
   html[data-platform="macos"][data-material="vibrancy"] .main-wrap {
     background: var(--bg);
@@ -189,6 +202,13 @@
   @media (prefers-color-scheme: dark) {
     html[data-platform="macos"][data-material="vibrancy"]:not([data-theme="light"]) .sidebar {
       border-right-color: rgba(255, 255, 255, 0.11);
+    }
+    html[data-platform="macos"][data-material="vibrancy"]:not([data-theme="light"]) .side-update-btn {
+      background: rgba(255, 255, 255, 0.08);
+      border-color: rgba(255, 255, 255, 0.14);
+    }
+    html[data-platform="macos"][data-material="vibrancy"]:not([data-theme="light"]) .side-update-btn:hover {
+      background: rgba(255, 255, 255, 0.14);
     }
   }
 
