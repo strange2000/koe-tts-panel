@@ -30,8 +30,8 @@
 
 ## 📋 Next Up — Prioritized Backlog
 
-### 0. Dual-Boot & Windows Companion Follow-Ups (When Back on Windows)
-- [ ] Run `koe-tts-panel-windows-x64.zip` and `koe-tts-panel-macos-*.zip` on a shared dual-boot folder; verify both OSes reuse `models/`, `dicts/`, and `config.toml` seamlessly.
+### 0. Companion & Platform Verification
+- [x] Verify Windows Piper multilingual ONNX dynamic loading (`onnxruntime.dll`) & Korean synthesis alongside `pot-mimo-tts v0.1.5` (`X-Koe-Lang` forwarding).
 - [x] Update Windows companion plugin `pot-mimo-tts` (`v0.1.5`) to forward Pot's target language via `X-Koe-Lang` / `language` (matching `bob-mimo-tts v0.1.6`; `koe-tts-panel` CORS already allows `x-koe-lang`).
 - [x] Verify macOS menu-bar monochrome template icon, Apple HIG Sidebar Vibrancy (Light & Dark, `v0.2.4`), dynamic Dock icon (`v0.2.5`), Dock reopen (`v0.2.7`), and `bob-mimo-tts v0.1.5`–`v0.1.6` offline read-aloud.
 - [x] Capture macOS native screenshots (`assets/screenshot-macos-{studio,settings}-{light,dark}.jpg`) and add them to `README.md` & `README.en.md`.
@@ -41,7 +41,7 @@
 ### 1. Future Enhancements (`v0.3.x`+)
 - **User-Supplied Piper Voice Auto-Discovery**: Scan `models/piper/` for user-dropped `.onnx` + `.onnx.json` pairs (similar to `models/mili/*.film.gguf`) so power users can add any `piper-plus-g2p`-supported language/voice without rebuilding.
 - **Core Design Principle**: Never bloat the default pure-Rust portable binary; keep ONNX engines opt-in, dynamically loaded (`ort` `load-dynamic`), SHA-256 pinned, FP32 / clean vocoder quality, and auto-cleaned when uninstalled.
-- **Engine Candidates**:
+- **Engine Evaluation Notes**:
   1. **`Piper` FP32 VITS** (MIT, ~60–73 MB per pack, pure-Rust MIT `piper-plus-g2p`, zero GPL): **Shipped in `v0.3.3`–`v0.3.6`** (11 voices across KO/FR/ES/PT).
   2. **`Kokoro-82M` quantized ONNX** (evaluated in `v0.3.0`, **rejected** in `v0.3.1`): `model_quantized.onnx` (uint8) produced ISTFTNet hiss and 0.27–0.30× real-time CPU latency on Intel Mac. Only reconsider if a fast, clean FP32/INT16 CPU vocoder becomes practical.
-  3. **`KittenTTS`** (Apache-2.0, ~15–25 MB Nano/Micro ONNX): Candidate crisp English-focused lightweight upgrade once a clean pure-Rust G2P + FP32 ONNX path is verified.
+  3. **`KittenTTS`** (**skipped**): Distilled Nano/Micro models have inconsistent prosody on longer sentences and rely on GPL `espeak-ng` upstream; not worth adding alongside clean `mili-tts` English.

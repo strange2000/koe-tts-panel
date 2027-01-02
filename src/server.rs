@@ -1312,13 +1312,14 @@ async fn trigger_update_install(State(state): State<AppState>) -> Response {
     }
 
     let progress = Arc::clone(&state.update);
+    let update_mirror = state.config.read().await.update_mirror.clone();
     let state_for_exit = state.clone();
     let on_exit: Arc<dyn Fn() + Send + Sync> = Arc::new(move || {
         state_for_exit.request_shutdown();
     });
 
     tokio::spawn(async move {
-        let _ = download_and_install_update(progress, on_exit).await;
+        let _ = download_and_install_update(progress, update_mirror, on_exit).await;
     });
 
     Json(serde_json::json!({

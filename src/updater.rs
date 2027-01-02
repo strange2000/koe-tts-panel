@@ -314,10 +314,43 @@ async fn check_via_github_web(client: &reqwest::Client) -> Result<UpdateCheckRes
     })
 }
 
-/// Downloads the matched release archive, verifies SHA-256 (when `SHA256SUMS.txt` is published),
+const DEFAULT_UPDATE_MIRRORS: [(&str, &str); 2] = [
+    ("gh-proxy.org", "https://gh-proxy.org"),
+    ("hk.gh-proxy.org", "https://hk.gh-proxy.org"),
+];
+
+/// Builds ordered `(source_label, url)` candidates for downloading a GitHub Release archive.
+/// Always ends with the official direct GitHub URL as the final authoritative fallback.
+pub(crate) fn build_mirror_download_urls(mirror_mode: &str, direct_url: &str) -> Vec<(String, String)> {
+    let mode = mirror_mode.trim().trim_end_matches('/');
+    let mut out: Vec<(String, String)> = Vec::new();
+    if mode.eq_ignore_ascii_case("direct") {
+        out.push(("GitHub 官方直连".into(), direct_url.to_string()));
+        return out;
+    }
+    if mode.is_empty() || mode.eq_ignore_ascii_case("auto") {
+        for (label, prefix) in DEFAULT_UPDATE_MIRRORS {
+            out.push((label.into(), format!("{prefix}/{direct_url}")));
+        }
+        out.push(("GitHub 官方直连".into(), direct_url.to_string()));
+        return out;
+    }
+    if mode.starts_with("https://") || mode.starts_with("http://") {
+        let label = mode
+            .trim_start_matches("https://")
+            .trim_start_matches("http://")
+            .to_string();
+        out.push((label, format!("{mode}/{direct_url}")));
+    }
+    out.push(("GitHub 官方直连".into(), direct_url.to_string()));
+    out
+}
+
+/// Downloads the matched release archive, verifies SHA-256 (fail closed),
 /// swaps the running binary/bundle in place, spawns the new instance, and triggers graceful exit.
 pub async fn download_and_install_update(
     progress: SharedUpdateProgress,
+    update_mirror: String,
     on_ready_to_exit: Arc<dyn Fn() + Send + Sync>,
 ) -> Result<(), String> {
     let check = {
@@ -355,6 +388,8 @@ pub async fn download_and_install_update(
 
     // 1. Fail-closed SHA-256 requirement: refuse auto-update if SHA256SUMS.txt is missing,
     //    unreachable, or lacks an entry for this platform's archive.
+    //    Always try official GitHub direct first (~400 bytes) for authoritative checksums,
+    //    only falling back to mirrors if direct GitHub cannot be reached at all.
     let sums_url = match check.sha256sums_url.as_deref() {
         Some(u) if !u.trim().is_empty() => u,
         _ => {
@@ -364,27 +399,42 @@ pub async fn download_and_install_update(
         }
     };
 
-    let sums_resp = match client.get(sums_url).send().await {
-        Ok(r) if r.status().is_success() => r,
-        Ok(r) => {
-            let msg = format!(
-                "获取 SHA256SUMS.txt 失败（HTTP {}），已安全中止自动更新；请前往下载页手动更新",
-                r.status()
-            );
-            mark_update_error(&progress, &msg).await;
-            return Err(msg);
+    let mut sums_candidates: Vec<(String, String)> =
+        vec![("GitHub 官方".into(), sums_url.to_string())];
+    for (label, url) in build_mirror_download_urls(&update_mirror, sums_url) {
+        if url != sums_url {
+            sums_candidates.push((label, url));
         }
-        Err(e) => {
-            let msg = format!("无法下载 SHA256SUMS.txt（{e:#}），已安全中止自动更新；请前往下载页手动更新");
-            mark_update_error(&progress, &msg).await;
-            return Err(msg);
-        }
-    };
+    }
 
-    let sums_text = match sums_resp.text().await {
-        Ok(t) => t,
-        Err(e) => {
-            let msg = format!("读取 SHA256SUMS.txt 内容失败（{e}），已安全中止自动更新");
+    let mut sums_text_opt: Option<String> = None;
+    let mut last_sums_err = String::new();
+    for (label, cand_url) in &sums_candidates {
+        match client
+            .get(cand_url)
+            .timeout(Duration::from_secs(10))
+            .send()
+            .await
+        {
+            Ok(r) if r.status().is_success() => match r.text().await {
+                Ok(t) if !t.trim().is_empty() => {
+                    sums_text_opt = Some(t);
+                    break;
+                }
+                Ok(_) => last_sums_err = format!("{label} 返回空的 SHA256SUMS.txt"),
+                Err(e) => last_sums_err = format!("读取 {label} SHA256SUMS.txt 失败（{e}）"),
+            },
+            Ok(r) => last_sums_err = format!("{label} 返回 HTTP {}", r.status()),
+            Err(e) => last_sums_err = format!("无法连接 {label}（{e:#}）"),
+        }
+    }
+
+    let sums_text = match sums_text_opt {
+        Some(t) => t,
+        None => {
+            let msg = format!(
+                "获取 SHA256SUMS.txt 失败（{last_sums_err}），已安全中止自动更新；请前往下载页手动更新"
+            );
             mark_update_error(&progress, &msg).await;
             return Err(msg);
         }
@@ -399,86 +449,116 @@ pub async fn download_and_install_update(
     };
 
     // 2. Stream archive into system temp directory while hashing SHA-256.
-    let resp = match client.get(&asset_url).send().await {
-        Ok(r) if r.status().is_success() => r,
-        Ok(r) => {
-            let msg = format!("下载更新包失败（HTTP {}），请尝试前往下载页手动下载", r.status());
-            mark_update_error(&progress, &msg).await;
-            return Err(msg);
-        }
-        Err(e) => {
-            let msg = format!("下载更新包网络错误: {e:#}");
-            mark_update_error(&progress, &msg).await;
-            return Err(msg);
-        }
-    };
-
-    let content_len = resp.content_length().unwrap_or(check.asset_size);
-    if content_len > 0 {
-        let mut g = progress.write().await;
-        g.total_bytes = content_len;
-    }
-
+    //    Tries configured accelerator mirror(s) first and automatically falls back to
+    //    official GitHub direct if a mirror errors out or fails SHA-256 verification.
     let tmp_dir = std::env::temp_dir().join("koe-tts-panel-update");
     fs::create_dir_all(&tmp_dir)
         .map_err(|e| format!("无法创建临时更新目录 {}: {e}", tmp_dir.display()))?;
     let archive_path = tmp_dir.join(&asset_name);
     let part_path = append_suffix(&archive_path, ".part");
 
-    let mut file = tokio::fs::File::create(&part_path)
-        .await
-        .map_err(|e| format!("无法写入临时文件 {}: {e}", part_path.display()))?;
+    let download_candidates = build_mirror_download_urls(&update_mirror, &asset_url);
+    let mut verified_digest: Option<String> = None;
+    let mut last_dl_err = String::new();
 
-    let mut hasher = Sha256::new();
-    let mut stream = resp.bytes_stream();
-    let mut downloaded: u64 = 0;
+    for (label, cand_url) in &download_candidates {
+        {
+            let mut g = progress.write().await;
+            g.stage = "downloading".into();
+            g.downloaded_bytes = 0;
+            g.total_bytes = check.asset_size;
+            g.message = format!("正在通过 {label} 下载 {asset_name}...");
+        }
 
-    while let Some(chunk_res) = stream.next().await {
-        let chunk = match chunk_res {
-            Ok(c) => c,
+        let resp = match client.get(cand_url).send().await {
+            Ok(r) if r.status().is_success() => r,
+            Ok(r) => {
+                last_dl_err = format!("{label} 返回 HTTP {}", r.status());
+                continue;
+            }
             Err(e) => {
+                last_dl_err = format!("{label} 连接失败: {e:#}");
+                continue;
+            }
+        };
+
+        let content_len = resp.content_length().unwrap_or(check.asset_size);
+        if content_len > 0 {
+            let mut g = progress.write().await;
+            g.total_bytes = content_len;
+        }
+
+        let mut file = tokio::fs::File::create(&part_path)
+            .await
+            .map_err(|e| format!("无法写入临时文件 {}: {e}", part_path.display()))?;
+
+        let mut hasher = Sha256::new();
+        let mut stream = resp.bytes_stream();
+        let mut downloaded: u64 = 0;
+        let mut stream_failed = false;
+
+        while let Some(chunk_res) = stream.next().await {
+            let chunk = match chunk_res {
+                Ok(c) => c,
+                Err(e) => {
+                    last_dl_err = format!("{label} 下载中断: {e:#}");
+                    stream_failed = true;
+                    break;
+                }
+            };
+            hasher.update(&chunk);
+            if let Err(e) = file.write_all(&chunk).await {
                 let _ = tokio::fs::remove_file(&part_path).await;
-                let msg = format!("下载中断: {e:#}");
+                let msg = format!("写入临时更新包失败: {e}");
                 mark_update_error(&progress, &msg).await;
                 return Err(msg);
             }
-        };
-        hasher.update(&chunk);
-        if let Err(e) = file.write_all(&chunk).await {
+            downloaded += chunk.len() as u64;
+            let mut g = progress.write().await;
+            g.downloaded_bytes = downloaded;
+            if g.total_bytes < downloaded {
+                g.total_bytes = downloaded;
+            }
+        }
+
+        if stream_failed {
             let _ = tokio::fs::remove_file(&part_path).await;
-            let msg = format!("写入临时更新包失败: {e}");
+            continue;
+        }
+        if let Err(e) = file.flush().await {
+            let _ = tokio::fs::remove_file(&part_path).await;
+            let msg = format!("刷新更新包缓存失败: {e}");
             mark_update_error(&progress, &msg).await;
             return Err(msg);
         }
-        downloaded += chunk.len() as u64;
-        let mut g = progress.write().await;
-        g.downloaded_bytes = downloaded;
-        if g.total_bytes < downloaded {
-            g.total_bytes = downloaded;
-        }
-    }
-    file.flush()
-        .await
-        .map_err(|e| format!("刷新更新包缓存失败: {e}"))?;
-    drop(file);
+        drop(file);
 
-    // 3. Mandatory SHA-256 verification (fail closed).
+        let actual_sha = hex::encode(hasher.finalize());
+        if !actual_sha.eq_ignore_ascii_case(&expected_sha256) {
+            let _ = tokio::fs::remove_file(&part_path).await;
+            last_dl_err = format!(
+                "{label} SHA-256 不匹配（期望 {}，实际 {}）",
+                &expected_sha256[..12.min(expected_sha256.len())],
+                &actual_sha[..12.min(actual_sha.len())]
+            );
+            continue;
+        }
+
+        verified_digest = Some(actual_sha);
+        break;
+    }
+
+    if verified_digest.is_none() {
+        let _ = tokio::fs::remove_file(&part_path).await;
+        let msg = format!("下载更新包失败（{last_dl_err}），请尝试前往下载页手动下载");
+        mark_update_error(&progress, &msg).await;
+        return Err(msg);
+    }
+
     {
         let mut g = progress.write().await;
         g.stage = "verifying".into();
-        g.message = "正在强制核对 SHA-256 校验值...".into();
-    }
-
-    let actual_sha = hex::encode(hasher.finalize());
-    if !actual_sha.eq_ignore_ascii_case(&expected_sha256) {
-        let _ = tokio::fs::remove_file(&part_path).await;
-        let msg = format!(
-            "更新包 SHA-256 校验不匹配（期望 {}，实际 {}），已中止更新",
-            &expected_sha256[..12],
-            &actual_sha[..12]
-        );
-        mark_update_error(&progress, &msg).await;
-        return Err(msg);
+        g.message = "SHA-256 校验通过，正在准备解压替换...".into();
     }
 
     if archive_path.exists() {
@@ -1017,5 +1097,25 @@ mod tests {
         assert!(validate_archive_entry_paths(&["a/../../escape"]).is_err());
         assert!(validate_archive_entry_paths(&["/etc/passwd"]).is_err());
         assert!(validate_archive_entry_paths(&["C:\\Windows\\evil.dll"]).is_err());
+    }
+
+    #[test]
+    fn mirror_download_urls_order_and_fallback_correctly() {
+        let direct = "https://github.com/strange2000/koe-tts-panel/releases/download/v0.3.7/a.zip";
+
+        let auto_urls = build_mirror_download_urls("auto", direct);
+        assert_eq!(auto_urls.len(), 3);
+        assert_eq!(auto_urls[0].1, format!("https://gh-proxy.org/{direct}"));
+        assert_eq!(auto_urls[1].1, format!("https://hk.gh-proxy.org/{direct}"));
+        assert_eq!(auto_urls[2].1, direct);
+
+        let direct_only = build_mirror_download_urls("direct", direct);
+        assert_eq!(direct_only.len(), 1);
+        assert_eq!(direct_only[0].1, direct);
+
+        let custom = build_mirror_download_urls("https://my-mirror.example/", direct);
+        assert_eq!(custom.len(), 2);
+        assert_eq!(custom[0].1, format!("https://my-mirror.example/{direct}"));
+        assert_eq!(custom[1].1, direct);
     }
 }

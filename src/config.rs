@@ -25,6 +25,9 @@ pub struct AppConfig {
     pub tray_icon_mode: String,
     /// Preferred Hugging Face base URL (`https://huggingface.co` or `https://hf-mirror.com`).
     pub hf_mirror: String,
+    /// Preferred GitHub Release mirror for in-app self-updates (`auto` | `direct` | custom prefix URL).
+    #[serde(default = "default_update_mirror")]
+    pub update_mirror: String,
     /// Default voice for ZH/EN when caller asks for `auto` / `default` / `mimo_default`.
     pub default_zh_en_voice: String,
     /// Default voice for Japanese when caller asks for `auto` / `default` / `mimo_default`.
@@ -72,6 +75,7 @@ impl Default for AppConfig {
             app_icon_theme: "auto".into(),
             tray_icon_mode: "mono".into(),
             hf_mirror: "https://huggingface.co".into(),
+            update_mirror: default_update_mirror(),
             default_zh_en_voice: "suqing".into(),
             default_ja_voice: "mio".into(),
             default_speed: 1.0,
@@ -89,6 +93,10 @@ impl AppConfig {
             self.host = "127.0.0.1".into();
         }
         self.api_token = self.api_token.trim().to_string();
+        self.update_mirror = self.update_mirror.trim().trim_end_matches('/').to_string();
+        if self.update_mirror.is_empty() {
+            self.update_mirror = default_update_mirror();
+        }
         self.app_icon_theme = match self.app_icon_theme.trim() {
             "light" => "light".into(),
             "dark" => "dark".into(),
@@ -157,6 +165,10 @@ impl AppConfig {
         };
         format!("http://{}:{}", display_host, self.port)
     }
+}
+
+fn default_update_mirror() -> String {
+    "auto".into()
 }
 
 pub fn is_loopback_host(host: &str) -> bool {

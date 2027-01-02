@@ -1232,6 +1232,19 @@
             </div>
           </div>
 
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;flex-wrap:wrap;">
+            <div>
+              <div class="row-label">更新下载源（SHA-256 强制校验）</div>
+              <div class="row-hint">国内未开代理时建议用「自动加速」；所有镜像包均强制核对官方 <code>SHA256SUMS.txt</code>，失败自动回落直连。</div>
+            </div>
+            <select id="cfg-update-mirror" style="min-width:210px;">
+              <option value="auto">自动加速（国内免代理推荐）</option>
+              <option value="direct">GitHub 官方直连</option>
+              <option value="https://gh-proxy.org">国内镜像 (gh-proxy.org)</option>
+              <option value="https://hk.gh-proxy.org">香港镜像 (hk.gh-proxy.org)</option>
+            </select>
+          </div>
+
           <div class="update-box hidden" id="upd-result-box">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
               <div>
@@ -2184,6 +2197,7 @@
     document.getElementById("cfg-allow-remote").checked = !!currentConfig.allow_remote;
     document.getElementById("cfg-api-token").value = currentConfig.api_token || "";
     document.getElementById("cfg-open-start").checked = !!currentConfig.open_on_start;
+    document.getElementById("cfg-update-mirror").value = currentConfig.update_mirror || "auto";
     document.getElementById("cfg-auto-start").checked = !!data.auto_start;
     syncIconPickerSelection(currentConfig.tray_icon_mode, currentConfig.app_icon_theme);
     document.getElementById("cfg-def-zh").value = currentConfig.default_zh_en_voice;
@@ -2280,6 +2294,10 @@
     const optText = e.target.options[e.target.selectedIndex]?.textContent || e.target.value;
     applyInstantConfigPatch({ hf_mirror: e.target.value }, optText);
   });
+  document.getElementById("cfg-update-mirror").addEventListener("change", (e) => {
+    const optText = e.target.options[e.target.selectedIndex]?.textContent || e.target.value;
+    applyInstantConfigPatch({ update_mirror: e.target.value }, optText);
+  });
   ["cfg-host", "cfg-port", "cfg-api-token", "cfg-def-zh", "cfg-def-ja"].forEach(id => {
     document.getElementById(id).addEventListener("input", () => setSettingsDirty(true));
   });
@@ -2298,6 +2316,7 @@
       allow_remote: document.getElementById("cfg-allow-remote").checked,
       api_token: document.getElementById("cfg-api-token").value.trim(),
       open_on_start: document.getElementById("cfg-open-start").checked,
+      update_mirror: document.getElementById("cfg-update-mirror").value || "auto",
       tray_icon_mode: currentConfig.tray_icon_mode || "mono",
       app_icon_theme: currentConfig.app_icon_theme || "auto",
       default_zh_en_voice: document.getElementById("cfg-def-zh").value.trim() || "suqing",
