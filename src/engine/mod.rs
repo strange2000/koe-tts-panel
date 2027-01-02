@@ -371,11 +371,8 @@ pub fn detect_latin_language(text: &str, installed_langs: &[&str]) -> Option<&'s
 }
 
 impl EngineManager {
-    /// Resolves `(RouteTarget, concrete_voice_id)` from caller voice name, text, and config aliases.
-    pub fn resolve_route(&self, raw_voice: Option<&str>, text: &str, cfg: &AppConfig) -> (RouteTarget, String) {
-        self.resolve_route_with_lang(raw_voice, text, None, cfg)
-    }
-
+    /// Resolves `(RouteTarget, concrete_voice_id)` from caller voice name, text, optional
+    /// language hint (`X-Koe-Lang` / `language`), and config aliases.
     pub fn resolve_route_with_lang(
         &self,
         raw_voice: Option<&str>,
